@@ -6,6 +6,8 @@ Hardware suspicion is an independent flag, not an issue category.
 
 from enum import Enum
 
+from pydantic import BaseModel, Field
+
 
 class IssueCategory(str, Enum):
     """Stable machine-readable identifiers for support issue categories."""
@@ -24,3 +26,12 @@ ISSUE_CATEGORIES: tuple[IssueCategory, ...] = tuple(IssueCategory)
 # This flag is independent of IssueCategory; it must never be added as a
 # seventh category.
 HARDWARE_SUSPECTED_FLAG = "hardware_suspected"
+
+
+class ClassificationResult(BaseModel):
+    category: IssueCategory
+    intent: str
+    symptoms: list[str]
+    entities: dict[str, str]
+    confidence: float = Field(ge=0.0, le=1.0)
+    hardware_suspected: bool

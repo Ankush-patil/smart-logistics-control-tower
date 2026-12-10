@@ -63,7 +63,7 @@ Check that uv is using the project environment and that core imports work:
 
 ```bash
 uv run python --version
-uv run python -c "from laptop_support.ontology import IssueCategory; print(IssueCategory.THERMAL.value)"
+uv run pytest -q tests/test_ontology.py
 ```
 
 ## 3. Branching strategy
@@ -156,11 +156,10 @@ Write tests that are:
 
 ## 6. Test execution with uv
 
-Install or update development dependencies:
+Install the project's runtime and development dependencies from the lockfile:
 
 ```bash
 uv sync --locked
-uv add --dev pytest
 ```
 
 Run the complete test suite:
@@ -189,12 +188,27 @@ uv run pytest -x
 uv run pytest --maxfail=1
 ```
 
-To add a test dependency later:
+### 6.1 Linting and formatting with Ruff
+
+Ruff is a development dependency declared in `pyproject.toml` and pinned in
+`uv.lock`. Use it to check lint rules and keep Python formatting consistent:
+
+```bash
+uv run ruff check .
+uv run ruff format --check .
+```
+
+To automatically fix supported lint issues and format Python files:
+
+```bash
+uv run ruff check --fix .
+uv run ruff format .
+```
+
+Add future development dependencies through uv:
 
 ```bash
 uv add --dev <package-name>
-uv lock
-uv sync --locked
 ```
 
 For pull requests, run at least the complete test suite and confirm it passes before requesting review.
@@ -234,6 +248,8 @@ Run these checks from the repository root:
 
 ```bash
 uv sync --locked
+uv run ruff check .
+uv run ruff format --check .
 uv run pytest
 git --no-pager diff --check
 git --no-pager status
