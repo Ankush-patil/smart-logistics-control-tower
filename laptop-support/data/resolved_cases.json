@@ -1,1 +1,81 @@
-[]
+[
+  {
+    "case_id": "CASE-1001",
+    "category": "thermal",
+    "model": "MacBook Air M2",
+    "symptoms": "MacBook Air M2 running hot at idle 1 day after macOS Sonoma update",
+    "root_cause": "Post-update Spotlight mds_stores indexing loop",
+    "resolution_steps": [
+      "Verified mds_stores at 180% CPU in Activity Monitor.",
+      "Kept laptop plugged in on desk for 90 minutes to finish indexing.",
+      "Performed 30-second full shutdown and restart; idle temp returned to normal."
+    ],
+    "outcome": "resolved_self_service",
+    "is_synthetic": true
+  },
+  {
+    "case_id": "CASE-1002",
+    "category": "wifi_network",
+    "model": "MacBook Pro 14",
+    "symptoms": "Wi-Fi drops every 10 minutes after update; phone and iPad stay connected",
+    "root_cause": "Stale DHCP lease and corrupted Wi-Fi network profile",
+    "resolution_steps": [
+      "Renewed DHCP lease in Network -> Wi-Fi -> TCP/IP.",
+      "Forgot network profile and reconnected with fresh WPA3 handshake."
+    ],
+    "outcome": "resolved_self_service",
+    "is_synthetic": true
+  },
+  {
+    "case_id": "CASE-1003",
+    "category": "power_battery",
+    "model": "MacBook Pro 16",
+    "symptoms": "Battery draining 30% overnight in sleep mode",
+    "root_cause": "Wake for network access enabled with Bluetooth peripherals",
+    "resolution_steps": [
+      "Set 'Wake for network access' to Never in System Settings -> Battery -> Options.",
+      "Verified battery health at 94% Normal."
+    ],
+    "outcome": "resolved_self_service",
+    "is_synthetic": true
+  },
+  {
+    "case_id": "CASE-1004",
+    "category": "display",
+    "model": "MacBook Air M2",
+    "symptoms": "Screen flickering when viewing dark backgrounds on battery",
+    "root_cause": "Auto-brightness and True Tone sensor oscillation",
+    "resolution_steps": [
+      "Disabled Automatically adjust brightness and True Tone in Displays settings.",
+      "Restarted laptop; flickering stopped."
+    ],
+    "outcome": "resolved_self_service",
+    "is_synthetic": true
+  },
+  {
+    "case_id": "CASE-1005",
+    "category": "performance_software",
+    "model": "MacBook Air M2",
+    "symptoms": "macOS update fails to install and system is slow",
+    "root_cause": "Only 6 GB free SSD space causing swap thrashing",
+    "resolution_steps": [
+      "Cleared 32 GB of old Downloads and Xcode caches.",
+      "Ran Disk Utility First Aid and retried update successfully."
+    ],
+    "outcome": "resolved_self_service",
+    "is_synthetic": true
+  },
+  {
+    "case_id": "CASE-1006",
+    "category": "input_devices",
+    "model": "MacBook Pro 14",
+    "symptoms": "Built-in trackpad stopped moving cursor after disconnecting external mouse",
+    "root_cause": "Accessibility setting 'Ignore built-in trackpad' stuck active",
+    "resolution_steps": [
+      "Navigated via keyboard to Accessibility -> Pointer Control.",
+      "Unchecked 'Ignore built-in trackpad when mouse or wireless trackpad is present'."
+    ],
+    "outcome": "resolved_self_service",
+    "is_synthetic": true
+  }
+]
