@@ -48,12 +48,13 @@ The `.python-version` file selects Python 3.12. The `.venv` directory is local t
 
 ### 2.1 Optional environment variables
 
-If a feature requires API credentials, create a local `.env` file in the repository root:
+The conversational agent uses Groq. Create a local `.env` file in the repository root:
 
 ```dotenv
-# Example
-OPENAI_API_KEY=your-local-api-key
+GROQ_API_KEY=your-groq-api-key
 ```
+
+The model factory reads `GROQ_API_KEY` from the process environment; it does not load `.env` automatically. When running a command that needs the model, pass the file to uv with `--env-file .env`, or export `GROQ_API_KEY` in your shell.
 
 Never commit real API keys or credentials. Keep secret values in `.env`, `.env.local`, or the environment/secret manager used by the team.
 
@@ -218,7 +219,7 @@ For pull requests, run at least the complete test suite and confirm it passes be
 Start the Streamlit support application:
 
 ```bash
-uv run streamlit run laptop-support/app.py
+uv run --env-file .env streamlit run laptop-support/app.py
 ```
 
 Streamlit normally prints a local URL such as `http://localhost:8501`. Open that URL in a browser.
