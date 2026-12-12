@@ -44,7 +44,11 @@ def build_classification_chain(
 ) -> Runnable[dict[str, str], ClassificationResult]:
     """Build a classification chain using the supplied chat model."""
 
-    structured_model = model.with_structured_output(ClassificationResult)
+    structured_model = model.with_structured_output(
+        ClassificationResult,
+        method="function_calling",
+        strict=False,
+    )
 
     return CLASSIFICATION_PROMPT | structured_model
 

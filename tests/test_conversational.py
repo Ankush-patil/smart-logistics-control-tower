@@ -6,8 +6,8 @@ import pytest
 from agents.conversational import (
     CLASSIFICATION_PROMPT,
     build_classification_chain,
+    classify_issue,
     create_chat_model,
-    classify_issue
 )
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -79,7 +79,11 @@ def test_classification_chain_returns_structured_result() -> None:
     assert isinstance(result, ClassificationResult)
     assert result == expected
 
-    fake_model.with_structured_output.assert_called_once_with(ClassificationResult)
+    fake_model.with_structured_output.assert_called_once_with(
+        ClassificationResult,
+        method="function_calling",
+        strict=False,
+    )
 
 
 @pytest.mark.parametrize("api_key", [None, "", "   "])
@@ -121,6 +125,7 @@ def test_create_chat_model_uses_groq_configuration(
 
         assert model is mock_client.return_value
 
+
 def test_classify_issue_returns_classification_result() -> None:
     expected = ClassificationResult(
         category=IssueCategory.THERMAL,
@@ -141,9 +146,8 @@ def test_classify_issue_returns_classification_result() -> None:
     assert isinstance(result, ClassificationResult)
     assert result == expected
 
-    fake_chain.invoke.assert_called_once_with(
-        {"message": message}
-    )
+    fake_chain.invoke.assert_called_once_with({"message": message})
+
 
 @pytest.mark.parametrize("message", ["", " ", "\n", "\t"])
 def test_classify_issue_rejects_empty_message(
