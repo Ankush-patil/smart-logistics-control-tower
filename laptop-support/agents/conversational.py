@@ -27,9 +27,7 @@ def create_chat_model() -> ChatOpenAI:
     api_key = os.getenv("GROQ_API_KEY", "").strip()
 
     if not api_key:
-        raise ValueError(
-            "GROQ_API_KEY environment variable is required."
-        )
+        raise ValueError("GROQ_API_KEY environment variable is required.")
 
     return ChatOpenAI(
         model=GROQ_MODEL_NAME,
@@ -46,8 +44,18 @@ def build_classification_chain(
 ) -> Runnable[dict[str, str], ClassificationResult]:
     """Build a classification chain using the supplied chat model."""
 
-    structured_model = model.with_structured_output(
-        ClassificationResult
-    )
+    structured_model = model.with_structured_output(ClassificationResult)
 
     return CLASSIFICATION_PROMPT | structured_model
+
+
+def classify_issue(
+    message: str,
+    chain: Runnable[dict[str, str], ClassificationResult],
+) -> ClassificationResult:
+    """Classify a customer-reported laptop issue."""
+
+    if not message.strip():
+        raise ValueError("Customer message must not be empty.")
+
+    return chain.invoke({"message": message})

@@ -63,9 +63,7 @@ def test_hardware_suspicion_is_independent(
     hardware_suspected: bool,
 ) -> None:
     assert HARDWARE_SUSPECTED_FLAG == "hardware_suspected"
-    assert HARDWARE_SUSPECTED_FLAG not in {
-        category.value for category in IssueCategory
-    }
+    assert HARDWARE_SUSPECTED_FLAG not in {category.value for category in IssueCategory}
 
     result = ClassificationResult(
         category=IssueCategory.THERMAL,
