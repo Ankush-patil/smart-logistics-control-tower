@@ -192,6 +192,12 @@ def apply_rule_based_extraction(
         for name in pending_slots:
             if name in missing:
                 _set_value(slots, name, UNKNOWN_SLOT_VALUE)
+    # Without the LLM, keep the raw reply for the slots it answered, so they are not asked again.
+    if not llm_used and message.strip():
+        still_missing = {slot.name for slot in slots if not slot.filled}
+        for name in pending_slots:
+            if name in still_missing and name not in ("pincode", "service_mode"):
+                _set_value(slots, name, message.strip())
 
 
 def template_question(specs: Sequence[SlotSpec]) -> str:

@@ -12,6 +12,10 @@ from pydantic import BaseModel, Field, field_validator
 
 UNKNOWN_SLOT_VALUE = "unknown"
 
+# Pydantic types stored in the state; pass to the checkpointer serializer, e.g.
+# SqliteSaver(conn, serde=JsonPlusSerializer(allowed_msgpack_modules=CHECKPOINT_ALLOWED_TYPES)).
+CHECKPOINT_ALLOWED_TYPES: list[tuple[str, str]] = [("state", "Slot")]
+
 
 class Slot(BaseModel):
     """One piece of diagnostic information the Dialog Manager tracks."""

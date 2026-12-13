@@ -2,9 +2,12 @@
 
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage
+from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
+from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
 from pydantic import ValidationError
-from state import UNKNOWN_SLOT_VALUE, Slot, SupportState
+from state import CHECKPOINT_ALLOWED_TYPES, UNKNOWN_SLOT_VALUE, Slot, SupportState
 
 
 def test_slot_defaults_to_missing_and_required() -> None:
@@ -29,6 +32,26 @@ def test_unknown_answer_counts_as_filled() -> None:
 def test_slot_requires_a_name() -> None:
     with pytest.raises(ValidationError):
         Slot(name="")
+
+
+def test_slots_survive_a_checkpoint_round_trip(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    serde = JsonPlusSerializer(allowed_msgpack_modules=CHECKPOINT_ALLOWED_TYPES)
+    graph = StateGraph(SupportState)
+    graph.add_node(
+        "fill", lambda state: {"slots": [Slot(name="model", value="Air M2")]}
+    )
+    graph.add_edge(START, "fill")
+    graph.add_edge("fill", END)
+    app = graph.compile(checkpointer=InMemorySaver(serde=serde))
+    config = {"configurable": {"thread_id": "t1"}}
+
+    app.invoke({"messages": [HumanMessage("hi")]}, config)
+    slots = app.get_state(config).values["slots"]
+
+    assert slots == [Slot(name="model", value="Air M2")]
+    assert "unregistered type" not in caplog.text
 
 
 def test_state_before_and_after_a_customer_answer() -> None:

@@ -545,11 +545,23 @@ def test_coffee_spill_conversation_reaches_dispatch_without_llm() -> None:
     }
 
 
+def test_without_llm_a_reply_fills_the_slots_it_answered() -> None:
+    state = _state(
+        "MacBook Air M2, hot even when idle", pending_slots=["when", "model"]
+    )
+
+    update = run_dialog_manager(state)
+
+    assert _values(update["slots"])["model"] == "MacBook Air M2, hot even when idle"
+    assert update["pending_slots"] == ["recent_change"]
+
+
 def test_unhelpful_customer_is_never_asked_more_than_four_questions() -> None:
+    chain = _fake_chain(*[DialogDecision() for _ in range(7)])  # LLM extracts nothing
     state = _state(intent_confidence=0.2)
     routes = []
     for turn in range(1, 8):
-        state, route = _dm_turn(state)
+        state, route = _dm_turn(state, chain)
         routes.append(route)
         state = _customer_says(state, "hmm", turn)
 
