@@ -275,7 +275,7 @@ Review the diff, confirm no secrets or generated files are included, and then pu
      - only while `probe_count < 4`;
      - on the software route, only while `intent_confidence < 0.85`. The hardware route always collects the dispatch slots.
   4. It uses the LLM's question only if it targets valid missing slots; otherwise it falls back to the schema wording. An LLM error also falls back.
-- **Graph pieces for LSC-012:** the `make_dialog_manager_agent(chain)` node, the `ask_probe` node (sends the question and increments `probe_count`), and the `route_after_dm` router. Critical severity routes to Dispatch with no probing.
+- **Graph pieces for LSC-012:** the `make_dialog_manager_agent(chain)` node, the `ask_probe` node (sends the question and increments `probe_count`), and the `route_after_dm` router. Critical severity routes to Dispatch with no probing; high severity (a liquid spill) uses the dispatch slots, so serial and pincode are asked first. For checkpointers, pass `JsonPlusSerializer(allowed_msgpack_modules=CHECKPOINT_ALLOWED_TYPES)` from `state.py` so `Slot` is restored without warnings.
 
 ```text
 conversational -> dialog_manager -> route_after_dm --ask_probe--> ask_probe -> output_guard -> END (wait for reply)

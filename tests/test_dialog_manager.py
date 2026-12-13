@@ -458,10 +458,21 @@ def test_ask_probe_never_exceeds_the_cap() -> None:
         ({"next_question": None}, "planner"),
         ({"next_question": None, "hardware_suspected": True}, "dispatch"),
         ({"next_question": "Q?", "severity": "critical"}, "dispatch"),
+        ({"next_question": "Serial?", "severity": "high"}, "ask_probe"),
+        ({"next_question": None, "severity": "high"}, "dispatch"),
     ],
 )
 def test_route_after_dm(overrides, expected) -> None:
     assert route_after_dm(_state(**overrides)) == expected
+
+
+def test_high_severity_spill_collects_dispatch_slots() -> None:
+    state = _state("I spilled coffee on it", severity="high", hardware_suspected=False)
+
+    update = run_dialog_manager(state)
+
+    assert {slot.name for slot in update["slots"]} >= {"serial", "pincode"}
+    assert update["next_question"]
 
 
 # --- multi-turn conversations (architecture demo scripts) --------------------------------------

@@ -96,7 +96,11 @@ def _category_of(state: Mapping[str, Any]) -> str | None:
 
 
 def _hardware_route(state: Mapping[str, Any]) -> bool:
-    return bool(state.get("hardware_suspected")) or state.get("severity") == "critical"
+    # severity "high" (e.g. liquid spill) is a hardware case even if the classifier missed it.
+    return bool(state.get("hardware_suspected")) or state.get("severity") in (
+        "high",
+        "critical",
+    )
 
 
 def _normalize_service_mode(value: str) -> str | None:
@@ -373,4 +377,4 @@ def route_after_dm(state: Mapping[str, Any]) -> Route:
         return "dispatch"
     if state.get("next_question") and int(state.get("probe_count") or 0) < MAX_PROBES:
         return "ask_probe"
-    return "dispatch" if state.get("hardware_suspected") else "planner"
+    return "dispatch" if _hardware_route(state) else "planner"
