@@ -57,7 +57,16 @@ CREATE TABLE IF NOT EXISTS device_telemetry (
 CREATE TABLE IF NOT EXISTS parts_inventory (
     part_id TEXT PRIMARY KEY,
     part_name TEXT NOT NULL,
-    issue_category TEXT NOT NULL,
+    issue_category TEXT NOT NULL CHECK (
+        issue_category IN (
+            'thermal',
+            'wifi_network',
+            'power_battery',
+            'display',
+            'performance_software',
+            'input_devices'
+        )
+    ),
     compatible_model TEXT NOT NULL,
     pincode_region TEXT NOT NULL,
     stock_qty INTEGER NOT NULL DEFAULT 0 CHECK (stock_qty >= 0),
@@ -77,7 +86,16 @@ CREATE TABLE IF NOT EXISTS work_orders (
     work_order_id TEXT PRIMARY KEY,
     serial TEXT NOT NULL,
     customer_id TEXT NOT NULL,
-    issue_category TEXT NOT NULL,
+    issue_category TEXT NOT NULL CHECK (
+        issue_category IN (
+            'thermal',
+            'wifi_network',
+            'power_battery',
+            'display',
+            'performance_software',
+            'input_devices'
+        )
+    ),
     part_name TEXT,
     service_mode TEXT NOT NULL CHECK (service_mode IN ('onsite', 'carry-in', 'mail-in')),
     slot_id TEXT,
@@ -112,7 +130,7 @@ def init_db(db_path: str | Path = DEFAULT_DB_PATH) -> None:
 
 
 def seed_db(db_path: str | Path = DEFAULT_DB_PATH) -> None:
-    """Populate repeatable seed data covering all demo scenarios and edge cases."""
+    """Populate repeatable seed data using dummy laptop brands aligned with IssueCategory."""
     init_db(db_path)
     now = "2026-12-11T10:00:00Z"
 
@@ -125,48 +143,49 @@ def seed_db(db_path: str | Path = DEFAULT_DB_PATH) -> None:
     ]
 
     devices = [
-        # Demo 1: Overheating due to recent OS update / fleet indexing bug (Software fix, NO dispatch)
-        ("TAG-MBA-101", "CUST-101", "MacBook Air M2", "macOS 15.1", "2024-05-12"),
-        # Demo 2: Coffee spill -> Hardware dispatch (Matches PDF worked example C02XK1ABMD6T)
-        ("C02XK1ABMD6T", "CUST-102", "MacBook Pro 14", "macOS 15.1", "2025-02-18"),
-        # Demo 3: Wi-Fi software/driver issue (Software fix, NO dispatch)
-        ("TAG-DEL-103", "CUST-103", "Dell Latitude 5440", "Windows 11 24H2", "2025-01-10"),
-        # Telemetry-confirmed Fan Hardware Failure (Isolated tag -> Genuine dispatch)
-        ("TAG-DEL-104", "CUST-104", "Dell Latitude 5440", "Windows 11 24H2", "2024-11-20"),
-        # Edge case: Expired warranty & SSD degradation
-        ("TAG-DEL-105", "CUST-105", "Dell XPS 13", "Windows 11 23H2", "2022-03-15"),
+        # Demo 1 (thermal - software/fleet OS indexing spike, NO dispatch)
+        ("APX-AIR-101", "CUST-101", "ApexBook Air M2", "ApexOS 15.1", "2024-05-12"),
+        # Demo 2 (power_battery / input_devices - liquid spill -> Hardware dispatch)
+        ("APX-PRO-102", "CUST-102", "ApexBook Pro 14", "ApexOS 15.1", "2025-02-18"),
+        # Demo 3 (wifi_network - post-update driver drop across 14 peer tags -> Software fix)
+        ("NXB-PRO-103", "CUST-103", "NexaBook Pro 14", "NexaOS 24.2", "2025-01-10"),
+        # Telemetry-confirmed thermal fan failure (isolated tag -> Genuine dispatch)
+        ("NXB-PRO-104", "CUST-104", "NexaBook Pro 14", "NexaOS 24.2", "2024-11-20"),
+        # Edge case: Expired warranty + degraded SSD (performance_software)
+        ("NXB-ULT-105", "CUST-105", "NexaBook Ultra 13", "NexaOS 23.1", "2022-03-15"),
     ]
 
     warranties = [
-        ("WAR-101", "TAG-MBA-101", "AppleCare+", "active", 1, "2027-05-12"),
-        ("WAR-102", "C02XK1ABMD6T", "AppleCare+", "active", 1, "2028-02-18"),
-        ("WAR-103", "TAG-DEL-103", "Dell ProSupport", "active", 0, "2028-01-10"),
-        ("WAR-104", "TAG-DEL-104", "Dell ProSupport Plus", "active", 1, "2027-11-20"),
-        ("WAR-105", "TAG-DEL-105", "Standard Depot", "expired", 0, "2025-03-15"),
+        ("WAR-101", "APX-AIR-101", "ApexCare+", "active", 1, "2027-05-12"),
+        ("WAR-102", "APX-PRO-102", "ApexCare+", "active", 1, "2028-02-18"),
+        ("WAR-103", "NXB-PRO-103", "NexaCare Pro", "active", 0, "2028-01-10"),
+        ("WAR-104", "NXB-PRO-104", "NexaCare Pro Plus", "active", 1, "2027-11-20"),
+        ("WAR-105", "NXB-ULT-105", "NexaCare Standard", "expired", 0, "2025-03-15"),
     ]
 
     telemetry = [
-        # Hot on idle, but fan RPM is healthy and 19 peer units have same post-update spike -> Software fix
-        ("TAG-MBA-101", 86.5, 3400, "ok", 96, 94, "THERMAL_INDEXING_SPIKE", 1, 19, now),
+        # Hot on idle after OS update, fan healthy, 19 peer tags affected -> Software fix
+        ("APX-AIR-101", 86.5, 3400, "ok", 96, 94, "THERMAL_INDEXING_SPIKE", 1, 19, now),
         # Liquid spill -> No power telemetry
-        ("C02XK1ABMD6T", 28.0, 0, "failed", 98, 95, "ERR_NO_POST_LIQUID", 0, 0, now),
+        ("APX-PRO-102", 28.0, 0, "failed", 98, 95, "ERR_NO_POST_LIQUID", 0, 0, now),
         # Wi-Fi drop after driver update; 14 peer tags affected -> Software driver rollback
-        ("TAG-DEL-103", 44.0, 2100, "ok", 97, 92, "WLAN_DRIVER_TIMEOUT", 1, 14, now),
+        ("NXB-PRO-103", 44.0, 2100, "ok", 97, 92, "WLAN_DRIVER_TIMEOUT", 1, 14, now),
         # Fan RPM = 0, temp 95C, 0 peer tags affected -> True hardware fan failure
-        ("TAG-DEL-104", 95.0, 0, "failed", 95, 91, "ERR_CPU_FAN_00", 0, 0, now),
+        ("NXB-PRO-104", 95.0, 0, "failed", 95, 91, "ERR_CPU_FAN_00", 0, 0, now),
         # Degraded SSD (14% health), expired warranty
-        ("TAG-DEL-105", 49.0, 2200, "ok", 14, 78, "SMART_BAD_SECTORS", 0, 0, now),
+        ("NXB-ULT-105", 49.0, 2200, "ok", 14, 78, "SMART_BAD_SECTORS", 0, 0, now),
     ]
 
+    # Covers all 6 IssueCategory values from ontology.py
     parts = [
-        ("PRT-001", "logic board", IssueCategory.POWER_BATTERY.value, "MacBook Pro 14", "560034", 4, 42000),
-        ("PRT-002", "keyboard", IssueCategory.INPUT_DEVICES.value, "MacBook Pro 14", "560034", 6, 12000),
-        ("PRT-003", "cooling fan", IssueCategory.THERMAL.value, "Dell Latitude 5440", "400001", 5, 3500),
-        ("PRT-004", "wifi module", IssueCategory.WIFI_NETWORK.value, "Dell Latitude 5440", "751024", 3, 2800),
-        ("PRT-005", "battery", IssueCategory.POWER_BATTERY.value, "MacBook Air M2", "560034", 7, 11500),
+        ("PRT-001", "cooling fan", IssueCategory.THERMAL.value, "NexaBook Pro 14", "400001", 5, 3500),
+        ("PRT-002", "wifi module", IssueCategory.WIFI_NETWORK.value, "NexaBook Pro 14", "751024", 3, 2800),
+        ("PRT-003", "logic board", IssueCategory.POWER_BATTERY.value, "ApexBook Pro 14", "560034", 4, 42000),
+        ("PRT-004", "battery pack", IssueCategory.POWER_BATTERY.value, "ApexBook Air M2", "560034", 7, 11500),
+        ("PRT-005", "display assembly", IssueCategory.DISPLAY.value, "NexaBook Pro 14", "560034", 2, 18500),
         # Out-of-stock edge case part
-        ("PRT-006", "nvme ssd", IssueCategory.PERFORMANCE_SOFTWARE.value, "Dell XPS 13", "560034", 0, 8500),
-        ("PRT-007", "display assembly", IssueCategory.DISPLAY.value, "Dell Latitude 5440", "560034", 2, 18500),
+        ("PRT-006", "nvme ssd", IssueCategory.PERFORMANCE_SOFTWARE.value, "NexaBook Ultra 13", "560034", 0, 8500),
+        ("PRT-007", "keyboard deck", IssueCategory.INPUT_DEVICES.value, "ApexBook Pro 14", "560034", 6, 12000),
     ]
 
     slots = [
@@ -178,30 +197,15 @@ def seed_db(db_path: str | Path = DEFAULT_DB_PATH) -> None:
     ]
 
     with get_connection(db_path) as conn:
-        conn.executemany(
-            "INSERT OR IGNORE INTO customers VALUES (?, ?, ?, ?, ?)",
-            customers,
-        )
-        conn.executemany(
-            "INSERT OR IGNORE INTO devices VALUES (?, ?, ?, ?, ?)",
-            devices,
-        )
-        conn.executemany(
-            "INSERT OR IGNORE INTO warranty VALUES (?, ?, ?, ?, ?, ?)",
-            warranties,
-        )
+        conn.executemany("INSERT OR IGNORE INTO customers VALUES (?, ?, ?, ?, ?)", customers)
+        conn.executemany("INSERT OR IGNORE INTO devices VALUES (?, ?, ?, ?, ?)", devices)
+        conn.executemany("INSERT OR IGNORE INTO warranty VALUES (?, ?, ?, ?, ?, ?)", warranties)
         conn.executemany(
             "INSERT OR IGNORE INTO device_telemetry VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             telemetry,
         )
-        conn.executemany(
-            "INSERT OR IGNORE INTO parts_inventory VALUES (?, ?, ?, ?, ?, ?, ?)",
-            parts,
-        )
-        conn.executemany(
-            "INSERT OR IGNORE INTO technician_slots VALUES (?, ?, ?, ?, ?, ?)",
-            slots,
-        )
+        conn.executemany("INSERT OR IGNORE INTO parts_inventory VALUES (?, ?, ?, ?, ?, ?, ?)", parts)
+        conn.executemany("INSERT OR IGNORE INTO technician_slots VALUES (?, ?, ?, ?, ?, ?)", slots)
 
 
 def create_work_order(
@@ -209,7 +213,7 @@ def create_work_order(
     work_order_id: str,
     serial: str,
     customer_id: str,
-    issue_category: str,
+    issue_category: IssueCategory | str,
     part_name: str | None,
     service_mode: str,
     slot_id: str | None,
@@ -219,7 +223,12 @@ def create_work_order(
     summary: str,
     db_path: str | Path = DEFAULT_DB_PATH,
 ) -> dict:
-    """Insert a work order and mark the reserved technician slot as booked."""
+    """Insert a work order validated against IssueCategory and book the technician slot."""
+    category_value = (
+        issue_category.value
+        if isinstance(issue_category, IssueCategory)
+        else IssueCategory(issue_category).value
+    )
     created_at = datetime.now(timezone.utc).isoformat()
     with get_connection(db_path) as conn:
         conn.execute(
@@ -233,7 +242,7 @@ def create_work_order(
                 work_order_id,
                 serial,
                 customer_id,
-                issue_category,
+                category_value,
                 part_name,
                 service_mode,
                 slot_id,
