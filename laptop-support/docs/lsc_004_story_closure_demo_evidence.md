@@ -4,7 +4,7 @@
 * **Owner:** Prakash Panda (Supporting: Kiran Salunkhe)
 * **Iteration:** Iteration 1 (Days 1–2)
 * **Branch:** `feature/LSC-004-sqlite-database-seed`
-* **Pull Request:** `<paste PR link here>`
+* **Pull Request:** `https://github.com/Ankush-patil/smart-logistics-control-tower/pull/8`
 * **Status:** **Done**
 
 ---
