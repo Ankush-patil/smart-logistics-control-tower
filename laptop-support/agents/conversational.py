@@ -9,13 +9,17 @@ from langchain_openai import ChatOpenAI
 from ontology import ClassificationResult
 from prompts import CLASSIFICATION_SYSTEM_PROMPT
 
+
+from langchain_core.messages import SystemMessage
+
+
 GROQ_BASE_URL = "https://api.groq.com/openai/v1"
 GROQ_MODEL_NAME = "openai/gpt-oss-120b"
 
 
 CLASSIFICATION_PROMPT = ChatPromptTemplate.from_messages(
     [
-        ("system", CLASSIFICATION_SYSTEM_PROMPT),
+        SystemMessage(content=CLASSIFICATION_SYSTEM_PROMPT),
         ("human", "{message}"),
     ]
 )
