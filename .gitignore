@@ -1,7 +1,7 @@
-.venv/
+﻿.venv/
 __pycache__/
 *.py[cod]
 .pytest_cache/
 .ruff_cache/
-
 laptop-support/qdrant_db/
+*.db
