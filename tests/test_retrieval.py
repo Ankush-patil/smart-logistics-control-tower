@@ -18,6 +18,7 @@ from retrieval import (  # noqa: E402
     ingest_kb_articles,
     ingest_resolved_cases,
     normalize_category,
+    search_knowledge_base,
 )
 
 VALID_CATEGORIES = {cat.value for cat in IssueCategory}
@@ -55,15 +56,15 @@ def test_normalize_category():
 
 def test_hybrid_retrieval_top_3_and_metadata(retriever):
     results = retriever.retrieve(
-        query="MacBook Air M2 overheating after macOS update",
+        query="ApexBook Air M2 overheating after ApexOS 15.1 update THERMAL_INDEXING_SPIKE",
         category="thermal.overheating",
-        model="MacBook Air M2",
+        model="ApexBook Air M2",
         top_k=3,
     )
     assert len(results) == 3
     for r in results:
         assert r["category"] == IssueCategory.THERMAL.value
-        assert r["model"] in {"MacBook Air M2", "All Models"}
+        assert r["model"] in {"ApexBook Air M2", "All Models"}
         assert r["is_synthetic"] is True
     scores = [r["rerank_score"] for r in results]
     assert scores == sorted(scores, reverse=True)
@@ -71,21 +72,25 @@ def test_hybrid_retrieval_top_3_and_metadata(retriever):
 
 def test_category_filter_isolates_wifi_network(retriever):
     results = retriever.retrieve(
-        query="connection keeps dropping after update",
+        query="WLAN_DRIVER_TIMEOUT Wi-Fi keeps dropping after NexaOS 24.2 update",
         category=IssueCategory.WIFI_NETWORK.value,
-        model="MacBook Pro 14",
+        model="NexaBook Pro 14",
         top_k=3,
     )
     assert len(results) >= 1
     assert all(r["category"] == IssueCategory.WIFI_NETWORK.value for r in results)
 
 
-def test_bm25_exact_term_match(retriever):
+def test_bm25_exact_telemetry_code_match(retriever):
     results = retriever.retrieve(
-        query="mds_stores",
+        query="THERMAL_INDEXING_SPIKE",
         category=IssueCategory.THERMAL.value,
         mode="bm25",
         rerank=False,
         top_k=2,
     )
     assert any(r["id"] in {"KB-001", "CASE-1001"} for r in results)
+
+
+def test_mcp_search_knowledge_base_interface_exists():
+    assert callable(search_knowledge_base)

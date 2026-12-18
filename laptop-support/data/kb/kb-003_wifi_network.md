@@ -1,22 +1,22 @@
 ---
 doc_id: KB-003
 category: wifi_network
-model: MacBook Pro 14
-title: Wi-Fi Toggle Unresponsive or Frequent Disconnects (Error: No Hardware Installed / DHCP)
+model: NexaBook Pro 14
+title: Wi-Fi Frequent Disconnects After NexaOS Update (WLAN_DRIVER_TIMEOUT)
 is_synthetic: true
 ---
 
-# Wi-Fi Toggle Unresponsive or Frequent Disconnects
-**Category:** wifi_network | **Model:** MacBook Pro 14 | **Source:** Synthetic KB
+# Wi-Fi Frequent Disconnects After NexaOS Update
+**Category:** wifi_network | **Model:** NexaBook Pro 14 | **Error Code:** WLAN_DRIVER_TIMEOUT | **Source:** Synthetic KB
 
 ## Symptoms
-Wi-Fi refuses to turn on, drops every few minutes, or shows self-assigned IP while other devices on the same router work normally.
+Wi-Fi drops repeatedly after updating to NexaOS 24.2 while other devices on the same router stay connected. Telemetry shows `WLAN_DRIVER_TIMEOUT` across multiple peer devices.
 
 ## Safe Self-Service Steps
-1. Toggle Wi-Fi off and on from Control Center; if greyed out, restart the laptop.
-2. Go to **System Settings -> Network -> Wi-Fi -> Details -> TCP/IP** and click **Renew DHCP Lease**.
-3. Remove and re-add the Wi-Fi network (Forget This Network), then reconnect.
-4. Boot into **Safe Mode** to check if third-party VPN or firewall software is blocking the interface.
+1. Toggle Wi-Fi off and on; if unresponsive, restart the laptop.
+2. Open **Network Settings -> Wi-Fi -> TCP/IP** and click **Renew DHCP Lease**.
+3. Roll back the wireless driver to the previous stable build or apply the latest NexaOS 24.2 hotfix patch.
+4. Forget the Wi-Fi network profile and reconnect with fresh credentials.
 
 ## Escalation Trigger
-If Wi-Fi hardware still shows 'No Hardware Installed' in System Information, suspect wireless card failure and route to Dispatch.
+If the wireless adapter disappears from Device Manager after driver rollback, suspect a faulty **wifi module** and route to Dispatch.

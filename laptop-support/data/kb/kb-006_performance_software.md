@@ -1,18 +1,21 @@
 ---
 doc_id: KB-006
 category: performance_software
-model: All Models
-title: System Lag, App Crashes, and Failed OS Updates
+model: NexaBook Ultra 13
+title: System Lag, Failed OS Updates, and Degraded SSD (SMART_BAD_SECTORS)
 is_synthetic: true
 ---
 
-# System Lag, App Crashes, and Failed OS Updates
-**Category:** performance_software | **Model:** All Models | **Source:** Synthetic KB
+# System Lag, Failed OS Updates, and Degraded SSD
+**Category:** performance_software | **Model:** NexaBook Ultra 13 | **Error Code:** SMART_BAD_SECTORS | **Source:** Synthetic KB
 
 ## Symptoms
-Spinning beachball, frequent app crashes, or macOS installer failing with storage errors.
+Severe system lag, app crashes, or NexaOS 23.1 update failures. Telemetry may show low SMART disk health (`SMART_BAD_SECTORS`).
 
 ## Safe Self-Service Steps
-1. Check **System Settings -> General -> Storage** and ensure at least **25 GB of free disk space** is available.
-2. Quit memory-heavy applications in **Activity Monitor -> Memory** where Memory Pressure is red.
-3. Run **Disk Utility -> First Aid** on the Macintosh HD volume.
+1. Check **Settings -> Storage** and ensure at least **25 GB of free disk space** is available.
+2. Quit memory-heavy applications in **System Monitor**.
+3. Run disk check / repair utility on the primary OS volume.
+
+## Escalation Trigger
+If SMART disk health drops below 20% with `SMART_BAD_SECTORS`, back up data immediately and route to Dispatch for **nvme ssd** replacement.

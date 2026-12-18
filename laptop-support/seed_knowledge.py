@@ -17,37 +17,39 @@ SYNTHETIC_KB_ARTICLES = [
     {
         "doc_id": "KB-001",
         "category": IssueCategory.THERMAL.value,
-        "model": "MacBook Air M2",
-        "title": "Overheating and High CPU After macOS Update (Spotlight Indexing)",
-        "content": """# Overheating and High CPU After macOS Update
-**Category:** thermal | **Model:** MacBook Air M2 | **Source:** Synthetic KB
+        "model": "ApexBook Air M2",
+        "title": "Overheating and High CPU After ApexOS Update (THERMAL_INDEXING_SPIKE)",
+        "content": """# Overheating and High CPU After ApexOS Update
+**Category:** thermal | **Model:** ApexBook Air M2 | **Error Code:** THERMAL_INDEXING_SPIKE | **Source:** Synthetic KB
 
 ## Symptoms
-Laptop feels warm or hot even when idle, especially within 24–72 hours after a macOS update.
+Laptop feels warm or hot even when idle (CPU ~85°C, fan healthy/ok), especially within 24–72 hours after updating to ApexOS 15.1. Often affects multiple peer devices in the fleet.
 
 ## Safe Self-Service Steps
-1. Open **Activity Monitor** (Spotlight -> Activity Monitor -> CPU tab) and check if `mds`, `mds_stores`, or `mdworker` is using high CPU. This indicates Spotlight is re-indexing after the update.
+1. Open **System Monitor** (CPU tab) and check if `apex_indexer` or `search_daemon` is using high CPU (`THERMAL_INDEXING_SPIKE`). This indicates post-update background re-indexing.
 2. Keep the laptop plugged into power on a hard, flat surface (avoid beds or cushions) for 1 to 2 hours so indexing completes.
-3. Perform a clean shutdown: click Apple menu -> **Shut Down**, wait 30 seconds, and power back on to reset thermal management.
+3. Perform a clean shutdown: **Power menu -> Shut Down**, wait 30 seconds, and power back on to reset thermal management.
 
 ## Escalation Trigger
-If temperature remains high after indexing finishes or fans/chassis emit burning odors, route to Dispatch.""",
+If fan RPM drops to 0 (`ERR_CPU_FAN_00` / `fan_status: failed`) or chassis emits burning odors, route immediately to Dispatch.""",
     },
     {
         "doc_id": "KB-002",
         "category": IssueCategory.THERMAL.value,
-        "model": "All Models",
-        "title": "General Thermal Throttling and Loud Fan Noise Diagnostics",
-        "content": """# General Thermal Throttling and Loud Fan Noise Diagnostics
-**Category:** thermal | **Model:** All Models | **Source:** Synthetic KB
+        "model": "NexaBook Pro 14",
+        "title": "Cooling Fan Failure and Thermal Throttling Diagnostics (ERR_CPU_FAN_00)",
+        "content": """# Cooling Fan Failure and Thermal Throttling Diagnostics
+**Category:** thermal | **Model:** NexaBook Pro 14 | **Error Code:** ERR_CPU_FAN_00 | **Source:** Synthetic KB
 
 ## Symptoms
-Loud fan spin, warm palm rest, or sluggish performance under light workloads.
+CPU temperature exceeds 90°C, fan RPM reads 0 (`fan_status: failed`), and issue is isolated to a single device (`peer_tags_affected_count: 0`).
 
 ## Safe Self-Service Steps
-1. Ensure air vents along the hinge and bottom chassis are unobstructed and on a flat desk.
-2. Open **Activity Monitor** and sort by **% CPU** to quit runaway browser tabs or background processes.
-3. Update macOS to the latest minor patch to resolve known background daemon loops.
+1. Verify air vents along the hinge and bottom chassis are unobstructed and on a flat desk.
+2. Shut down the laptop, let it cool for 10 minutes, and run remote hardware diagnostics.
+
+## Escalation Trigger
+Confirmed `ERR_CPU_FAN_00` requires a **cooling fan** hardware replacement. Route directly to Dispatch.
 
 ## Safety Warning
 Never advise the customer to open the bottom case or use compressed air inside internal components.""",
@@ -55,92 +57,95 @@ Never advise the customer to open the bottom case or use compressed air inside i
     {
         "doc_id": "KB-003",
         "category": IssueCategory.WIFI_NETWORK.value,
-        "model": "MacBook Pro 14",
-        "title": "Wi-Fi Toggle Unresponsive or Frequent Disconnects (Error: No Hardware Installed / DHCP)",
-        "content": """# Wi-Fi Toggle Unresponsive or Frequent Disconnects
-**Category:** wifi_network | **Model:** MacBook Pro 14 | **Source:** Synthetic KB
+        "model": "NexaBook Pro 14",
+        "title": "Wi-Fi Frequent Disconnects After NexaOS Update (WLAN_DRIVER_TIMEOUT)",
+        "content": """# Wi-Fi Frequent Disconnects After NexaOS Update
+**Category:** wifi_network | **Model:** NexaBook Pro 14 | **Error Code:** WLAN_DRIVER_TIMEOUT | **Source:** Synthetic KB
 
 ## Symptoms
-Wi-Fi refuses to turn on, drops every few minutes, or shows self-assigned IP while other devices on the same router work normally.
+Wi-Fi drops repeatedly after updating to NexaOS 24.2 while other devices on the same router stay connected. Telemetry shows `WLAN_DRIVER_TIMEOUT` across multiple peer devices.
 
 ## Safe Self-Service Steps
-1. Toggle Wi-Fi off and on from Control Center; if greyed out, restart the laptop.
-2. Go to **System Settings -> Network -> Wi-Fi -> Details -> TCP/IP** and click **Renew DHCP Lease**.
-3. Remove and re-add the Wi-Fi network (Forget This Network), then reconnect.
-4. Boot into **Safe Mode** to check if third-party VPN or firewall software is blocking the interface.
+1. Toggle Wi-Fi off and on; if unresponsive, restart the laptop.
+2. Open **Network Settings -> Wi-Fi -> TCP/IP** and click **Renew DHCP Lease**.
+3. Roll back the wireless driver to the previous stable build or apply the latest NexaOS 24.2 hotfix patch.
+4. Forget the Wi-Fi network profile and reconnect with fresh credentials.
 
 ## Escalation Trigger
-If Wi-Fi hardware still shows 'No Hardware Installed' in System Information, suspect wireless card failure and route to Dispatch.""",
+If the wireless adapter disappears from Device Manager after driver rollback, suspect a faulty **wifi module** and route to Dispatch.""",
     },
     {
         "doc_id": "KB-004",
         "category": IssueCategory.POWER_BATTERY.value,
-        "model": "MacBook Pro 16",
-        "title": "Laptop Not Charging or Battery Draining Rapidly",
-        "content": """# Laptop Not Charging or Battery Draining Rapidly
-**Category:** power_battery | **Model:** MacBook Pro 16 | **Source:** Synthetic KB
+        "model": "ApexBook Pro 14",
+        "title": "No Power After Liquid Spill or Rapid Battery Drain (ERR_NO_POST_LIQUID)",
+        "content": """# No Power After Liquid Spill or Rapid Battery Drain
+**Category:** power_battery | **Model:** ApexBook Pro 14 | **Error Code:** ERR_NO_POST_LIQUID | **Source:** Synthetic KB
 
 ## Symptoms
-MagSafe or USB-C charging indicator does not light up, or battery drains rapidly on sleep.
-
-## Safe Self-Service Steps
-1. Inspect the USB-C / MagSafe port for lint and test a different wall outlet and known-good cable.
-2. Check **System Settings -> Battery -> Battery Health**. If status says 'Service Recommended', battery replacement is required.
-3. Disable 'Wake for network access' under **Battery -> Options** to stop sleep drain.
+Laptop fails to power on after a liquid spill (`ERR_NO_POST_LIQUID`), or battery drains rapidly during sleep.
 
 ## Critical Safety Rule
-If the customer reports a swollen battery, warped trackpad, or burning smell, instruct them to stop using and unplug the device immediately and route directly to Dispatch.""",
+For any liquid spill (`ERR_NO_POST_LIQUID`), swollen battery, warped trackpad, or burning smell: instruct the customer to **stop using and unplug the device immediately**, do not attempt to charge it, and route directly to Dispatch (potential **logic board** or **battery pack** replacement).
+
+## Safe Self-Service Steps (Non-Liquid Drain Only)
+1. Test a different wall outlet and known-good charger/cable.
+2. Check **Settings -> Battery -> Battery Health**. If status says 'Service Recommended', schedule a **battery pack** replacement.
+3. Disable 'Wake for network access' under **Battery -> Options** to stop sleep drain.""",
     },
     {
         "doc_id": "KB-005",
         "category": IssueCategory.DISPLAY.value,
-        "model": "MacBook Air M2",
+        "model": "NexaBook Pro 14",
         "title": "Screen Flickering or Black Display Troubleshooting",
         "content": """# Screen Flickering or Black Display Troubleshooting
-**Category:** display | **Model:** MacBook Air M2 | **Source:** Synthetic KB
+**Category:** display | **Model:** NexaBook Pro 14 | **Source:** Synthetic KB
 
 ## Symptoms
 Internal display flickers, dims unexpectedly, or stays black while keyboard backlight turns on.
 
 ## Safe Self-Service Steps
-1. Press the brightness up key repeatedly and disable **True Tone** and **Automatically adjust brightness** in **System Settings -> Displays**.
-2. Connect an external monitor via USB-C/HDMI. If the external display works clearly while the built-in screen shows lines or stays black, internal display hardware is likely faulty.
+1. Press the brightness up key repeatedly and disable **Auto-brightness** in **Settings -> Displays**.
+2. Connect an external monitor via USB-C/HDMI. If the external display works clearly while the built-in screen shows lines or stays black, the internal **display assembly** is likely faulty.
 3. Force restart by holding the power button for 10 seconds.""",
     },
     {
         "doc_id": "KB-006",
         "category": IssueCategory.PERFORMANCE_SOFTWARE.value,
-        "model": "All Models",
-        "title": "System Lag, App Crashes, and Failed OS Updates",
-        "content": """# System Lag, App Crashes, and Failed OS Updates
-**Category:** performance_software | **Model:** All Models | **Source:** Synthetic KB
+        "model": "NexaBook Ultra 13",
+        "title": "System Lag, Failed OS Updates, and Degraded SSD (SMART_BAD_SECTORS)",
+        "content": """# System Lag, Failed OS Updates, and Degraded SSD
+**Category:** performance_software | **Model:** NexaBook Ultra 13 | **Error Code:** SMART_BAD_SECTORS | **Source:** Synthetic KB
 
 ## Symptoms
-Spinning beachball, frequent app crashes, or macOS installer failing with storage errors.
+Severe system lag, app crashes, or NexaOS 23.1 update failures. Telemetry may show low SMART disk health (`SMART_BAD_SECTORS`).
 
 ## Safe Self-Service Steps
-1. Check **System Settings -> General -> Storage** and ensure at least **25 GB of free disk space** is available.
-2. Quit memory-heavy applications in **Activity Monitor -> Memory** where Memory Pressure is red.
-3. Run **Disk Utility -> First Aid** on the Macintosh HD volume.""",
+1. Check **Settings -> Storage** and ensure at least **25 GB of free disk space** is available.
+2. Quit memory-heavy applications in **System Monitor**.
+3. Run disk check / repair utility on the primary OS volume.
+
+## Escalation Trigger
+If SMART disk health drops below 20% with `SMART_BAD_SECTORS`, back up data immediately and route to Dispatch for **nvme ssd** replacement.""",
     },
     {
         "doc_id": "KB-007",
         "category": IssueCategory.INPUT_DEVICES.value,
-        "model": "MacBook Pro 14",
+        "model": "ApexBook Pro 14",
         "title": "Unresponsive Trackpad or Repeating Keys",
         "content": """# Unresponsive Trackpad or Repeating Keys
-**Category:** input_devices | **Model:** MacBook Pro 14 | **Source:** Synthetic KB
+**Category:** input_devices | **Model:** ApexBook Pro 14 | **Source:** Synthetic KB
 
 ## Symptoms
 Specific keys double-type or trackpad click/cursor stops responding without liquid exposure.
 
 ## Safe Self-Service Steps
 1. Test with an external USB/Bluetooth mouse or keyboard to isolate software vs hardware.
-2. Check **System Settings -> Accessibility -> Pointer Control** to ensure 'Ignore built-in trackpad when mouse is present' is unchecked.
-3. Restart the laptop to reload HID input drivers.
+2. Check **Settings -> Accessibility -> Pointer Control** to ensure 'Ignore built-in trackpad when mouse is present' is unchecked.
+3. Restart the laptop to reload input drivers.
 
 ## Escalation Trigger
-Any history of liquid spill on the keyboard/trackpad must be flagged as hardware failure and routed to Dispatch.""",
+Any history of liquid spill on the **keyboard deck** must be flagged as hardware failure and routed to Dispatch.""",
     },
 ]
 
@@ -148,12 +153,12 @@ SYNTHETIC_RESOLVED_CASES = [
     {
         "case_id": "CASE-1001",
         "category": IssueCategory.THERMAL.value,
-        "model": "MacBook Air M2",
-        "symptoms": "MacBook Air M2 running hot at idle 1 day after macOS Sonoma update",
-        "root_cause": "Post-update Spotlight mds_stores indexing loop",
+        "model": "ApexBook Air M2",
+        "symptoms": "ApexBook Air M2 running hot at idle (86.5C) after ApexOS 15.1 update with THERMAL_INDEXING_SPIKE",
+        "root_cause": "Post-update background indexing loop affecting 19 peer devices (fan healthy)",
         "resolution_steps": [
-            "Verified mds_stores at 180% CPU in Activity Monitor.",
-            "Kept laptop plugged in on desk for 90 minutes to finish indexing.",
+            "Verified fan_status ok (3400 RPM) and THERMAL_INDEXING_SPIKE in telemetry.",
+            "Kept laptop plugged in on a flat desk for 90 minutes to finish indexing.",
             "Performed 30-second full shutdown and restart; idle temp returned to normal."
         ],
         "outcome": "resolved_self_service",
@@ -162,12 +167,12 @@ SYNTHETIC_RESOLVED_CASES = [
     {
         "case_id": "CASE-1002",
         "category": IssueCategory.WIFI_NETWORK.value,
-        "model": "MacBook Pro 14",
-        "symptoms": "Wi-Fi drops every 10 minutes after update; phone and iPad stay connected",
-        "root_cause": "Stale DHCP lease and corrupted Wi-Fi network profile",
+        "model": "NexaBook Pro 14",
+        "symptoms": "Wi-Fi drops every 10 minutes after NexaOS 24.2 update with WLAN_DRIVER_TIMEOUT",
+        "root_cause": "Faulty wireless driver update affecting 14 peer devices",
         "resolution_steps": [
-            "Renewed DHCP lease in Network -> Wi-Fi -> TCP/IP.",
-            "Forgot network profile and reconnected with fresh WPA3 handshake."
+            "Confirmed WLAN_DRIVER_TIMEOUT and 14 peer tags affected.",
+            "Renewed DHCP lease and rolled back Wi-Fi driver to prior stable build."
         ],
         "outcome": "resolved_self_service",
         "is_synthetic": True,
@@ -175,11 +180,11 @@ SYNTHETIC_RESOLVED_CASES = [
     {
         "case_id": "CASE-1003",
         "category": IssueCategory.POWER_BATTERY.value,
-        "model": "MacBook Pro 16",
+        "model": "ApexBook Air M2",
         "symptoms": "Battery draining 30% overnight in sleep mode",
         "root_cause": "Wake for network access enabled with Bluetooth peripherals",
         "resolution_steps": [
-            "Set 'Wake for network access' to Never in System Settings -> Battery -> Options.",
+            "Set 'Wake for network access' to Never in Settings -> Battery -> Options.",
             "Verified battery health at 94% Normal."
         ],
         "outcome": "resolved_self_service",
@@ -188,11 +193,11 @@ SYNTHETIC_RESOLVED_CASES = [
     {
         "case_id": "CASE-1004",
         "category": IssueCategory.DISPLAY.value,
-        "model": "MacBook Air M2",
+        "model": "NexaBook Pro 14",
         "symptoms": "Screen flickering when viewing dark backgrounds on battery",
-        "root_cause": "Auto-brightness and True Tone sensor oscillation",
+        "root_cause": "Auto-brightness sensor oscillation",
         "resolution_steps": [
-            "Disabled Automatically adjust brightness and True Tone in Displays settings.",
+            "Disabled Automatically adjust brightness in Display settings.",
             "Restarted laptop; flickering stopped."
         ],
         "outcome": "resolved_self_service",
@@ -201,25 +206,25 @@ SYNTHETIC_RESOLVED_CASES = [
     {
         "case_id": "CASE-1005",
         "category": IssueCategory.PERFORMANCE_SOFTWARE.value,
-        "model": "MacBook Air M2",
-        "symptoms": "macOS update fails to install and system is slow",
-        "root_cause": "Only 6 GB free SSD space causing swap thrashing",
+        "model": "NexaBook Ultra 13",
+        "symptoms": "NexaOS 23.1 update fails and telemetry shows SMART_BAD_SECTORS (14% disk health)",
+        "root_cause": "Degraded NVMe SSD with bad sectors",
         "resolution_steps": [
-            "Cleared 32 GB of old Downloads and Xcode caches.",
-            "Ran Disk Utility First Aid and retried update successfully."
+            "Backed up user data immediately.",
+            "Created Dispatch work order for nvme ssd replacement."
         ],
-        "outcome": "resolved_self_service",
+        "outcome": "dispatched_hardware",
         "is_synthetic": True,
     },
     {
         "case_id": "CASE-1006",
         "category": IssueCategory.INPUT_DEVICES.value,
-        "model": "MacBook Pro 14",
+        "model": "ApexBook Pro 14",
         "symptoms": "Built-in trackpad stopped moving cursor after disconnecting external mouse",
         "root_cause": "Accessibility setting 'Ignore built-in trackpad' stuck active",
         "resolution_steps": [
             "Navigated via keyboard to Accessibility -> Pointer Control.",
-            "Unchecked 'Ignore built-in trackpad when mouse or wireless trackpad is present'."
+            "Unchecked 'Ignore built-in trackpad when mouse is present'."
         ],
         "outcome": "resolved_self_service",
         "is_synthetic": True,

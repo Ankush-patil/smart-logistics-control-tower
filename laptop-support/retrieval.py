@@ -361,3 +361,19 @@ if __name__ == "__main__":
     )
     for rank, h in enumerate(hits, 1):
         print(f"[{rank}] {h['id']} ({h['collection']}) | cat={h['category']} | model={h['model']} | score={h['rerank_score']:.4f}")
+
+def search_knowledge_base(
+    query: str,
+    category: str | None = None,
+    model: str | None = None,
+    top_k: int = 3,
+    db_path: str | Path = DEFAULT_DB_PATH,
+) -> list[dict]:
+    """MCP interface expected by mcp_server.search_kb (LSC-005)."""
+    return search_support_knowledge(
+        query=query,
+        category=category,
+        model=model,
+        top_k=top_k,
+        db_path=db_path,
+    )
