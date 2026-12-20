@@ -1,7 +1,6 @@
 from golden_dataset import GoldenExample
 from ontology import IssueCategory
 
-
 UNSEEN_DATASET: list[GoldenExample] = [
     {
         "id": "UD-001",

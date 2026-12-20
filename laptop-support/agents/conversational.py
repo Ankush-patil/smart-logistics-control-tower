@@ -3,15 +3,12 @@
 import os
 
 from langchain_core.language_models import BaseChatModel
+from langchain_core.messages import SystemMessage
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.runnables import Runnable
 from langchain_openai import ChatOpenAI
 from ontology import ClassificationResult
 from prompts import CLASSIFICATION_SYSTEM_PROMPT
-
-
-from langchain_core.messages import SystemMessage
-
 
 GROQ_BASE_URL = "https://api.groq.com/openai/v1"
 GROQ_MODEL_NAME = "openai/gpt-oss-120b"

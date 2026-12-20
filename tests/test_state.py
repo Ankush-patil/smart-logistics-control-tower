@@ -1,9 +1,8 @@
-from pathlib import Path
 import sys
+from pathlib import Path
 
 from langchain_core.messages import AIMessage, HumanMessage
 from langgraph.graph import END, START, StateGraph
-
 
 PROJECT_MODULE_DIR = Path(__file__).resolve().parents[1] / "laptop-support"
 sys.path.insert(0, str(PROJECT_MODULE_DIR))

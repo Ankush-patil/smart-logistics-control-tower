@@ -134,8 +134,37 @@ module, not merely compilable.
   `messages`.
 - Verification: `uv run pytest` — **17 passed**.
 
-### Next: Step 3 — Inspect configuration and environment usage
+### Step 3: Inspect configuration and environment usage — complete
 
-Inventory where configuration is read, identify which settings are secrets,
-and recommend one small improvement. Do not print or share values from local
-`.env` files.
+- `GROQ_API_KEY` is required to create the conversational model; missing or
+  blank values produce a clear error.
+- `LAPTOP_SUPPORT_DB_PATH` is optional and defaults to
+  `laptop-support/data/laptop_support.db`.
+- Updated `README.md` to document the database override and its default. Secret
+  values remain local and are not documented.
+- Added focused tests for the database path default and environment override.
+- Verification: `uv run pytest tests/test_mcp_server.py` — **5 passed**.
+
+### Step 4: Verify the complete foundation — complete
+
+- Full-suite verification after the state and configuration tests were added:
+  `uv run pytest` — **65 passed**.
+- State, environment-path configuration, and existing support-module tests pass
+  together.
+
+### Step 5: Verify local startup — complete
+
+- Ran `uv run --env-file .env streamlit run laptop-support/app.py`.
+- The Streamlit process starts and the minimal foundation page runs as expected.
+- The page imports shared state and ontology modules without invoking an
+  external model.
+
+### Final verification — complete
+
+- The updated Streamlit command started successfully. WSL could not launch the
+  browser automatically (`gio` limitation); the server printed its local URL
+  and stopped cleanly with Ctrl+C.
+- `uv run pytest` — **65 passed**.
+- `git diff --cached --name-only` returned no staged files.
+- The worktree still contains unstaged edits; review their scope before staging
+  or committing.
