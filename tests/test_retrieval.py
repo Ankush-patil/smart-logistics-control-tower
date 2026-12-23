@@ -12,7 +12,6 @@ if str(APP_DIR) not in sys.path:
     sys.path.insert(0, str(APP_DIR))
 
 from ontology import IssueCategory  # noqa: E402
-from seed_knowledge import generate_files, CASES_FILE  # noqa: E402
 from retrieval import (  # noqa: E402
     HybridRetriever,
     ingest_kb_articles,
@@ -20,6 +19,7 @@ from retrieval import (  # noqa: E402
     normalize_category,
     search_knowledge_base,
 )
+from seed_knowledge import CASES_FILE, generate_files  # noqa: E402
 
 VALID_CATEGORIES = {cat.value for cat in IssueCategory}
 

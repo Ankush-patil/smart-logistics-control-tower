@@ -130,7 +130,7 @@ def test_classify_issue_returns_classification_result() -> None:
     expected = ClassificationResult(
         category=IssueCategory.THERMAL,
         intent="thermal.overheating",
-        symptoms=["overheating"],
+        symptoms=["overheating_during_video_export"],
         entities={"model": "MacBook Air M2"},
         confidence=0.92,
         hardware_suspected=False,

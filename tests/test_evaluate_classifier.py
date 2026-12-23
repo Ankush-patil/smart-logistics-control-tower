@@ -488,7 +488,7 @@ def test_calculate_symptom_metrics_exact_match_and_mismatch() -> None:
             **example["expected"],
             "symptoms": [
                 example["expected"]["symptoms"][0],
-                "unreported_symptom",
+                "fan_grinding_noise",
             ],
         },
         confidence=0.8,

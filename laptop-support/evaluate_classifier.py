@@ -7,15 +7,14 @@ from dataclasses import dataclass
 from statistics import mean, median
 from time import perf_counter
 
-
-
 from agents.conversational import (
     build_classification_chain,
     classify_issue,
     create_chat_model,
 )
 from golden_dataset import GOLDEN_DATASET, ExpectedClassification, GoldenExample
-from unseen_dataset import UNSEEN_DATASET as GOLDEN_DATASET
+
+#from unseen_dataset import UNSEEN_DATASET as GOLDEN_DATASET
 from langchain_core.exceptions import OutputParserException
 from langchain_core.runnables import Runnable
 from langchain_openai.chat_models.base import OpenAIInvalidRequestError

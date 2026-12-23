@@ -6,13 +6,6 @@ Hardware suspicion is an independent flag, not an issue category.
 
 from enum import Enum
 
-from pydantic import BaseModel, Field
-from pydantic import ConfigDict
-from pydantic import model_validator
-
-from enum import Enum
-from typing import Self
-
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 

@@ -46,7 +46,7 @@ uv sync --locked
 
 The `.python-version` file selects Python 3.12. The `.venv` directory is local to each developer and should not be committed. The `uv.lock` file is committed so everyone gets the same dependency versions.
 
-### 2.1 Optional environment variables
+### 2.1 Environment variables
 
 The conversational agent uses Groq. Create a local `.env` file in the repository root:
 
@@ -55,6 +55,14 @@ GROQ_API_KEY=your-groq-api-key
 ```
 
 The model factory reads `GROQ_API_KEY` from the process environment; it does not load `.env` automatically. When running a command that needs the model, pass the file to uv with `--env-file .env`, or export `GROQ_API_KEY` in your shell.
+
+The SQLite database path can optionally be overridden with `LAPTOP_SUPPORT_DB_PATH`. If it is unset, the application uses `laptop-support/data/laptop_support.db`. For example, to use a separate local database while running commands from the repository root, add this to `.env`:
+
+```dotenv
+LAPTOP_SUPPORT_DB_PATH=./laptop-support/data/laptop_support-dev.db
+```
+
+Relative database paths are resolved from the process's current working directory.
 
 Never commit real API keys or credentials. Keep secret values in `.env`, `.env.local`, or the environment/secret manager used by the team.
 

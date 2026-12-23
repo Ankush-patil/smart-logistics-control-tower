@@ -20,6 +20,24 @@ def temp_db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return db_file
 
 
+def test_get_db_path_uses_default_when_environment_variable_is_unset(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("LAPTOP_SUPPORT_DB_PATH", raising=False)
+
+    assert mcp_server._get_db_path() == str(mcp_server.DEFAULT_DB_PATH)
+
+
+def test_get_db_path_uses_environment_override(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    db_file = tmp_path / "custom.db"
+    monkeypatch.setenv("LAPTOP_SUPPORT_DB_PATH", str(db_file))
+
+    assert mcp_server._get_db_path() == str(db_file)
+
+
 def test_mcp_exposes_exact_seven_tools() -> None:
     tools = asyncio.run(mcp_server.mcp.list_tools())
     tool_names = {t.name for t in tools}
