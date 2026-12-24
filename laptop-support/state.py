@@ -4,7 +4,7 @@ Every agent node reads and writes this one LangGraph state. Add new fields here
 rather than ad hoc in a node, so the trace stays consistent.
 """
 
-from typing import Annotated, Any, TypedDict
+from typing import Annotated, Any, Literal, TypedDict
 
 from langchain_core.messages import AnyMessage
 from langgraph.graph.message import add_messages
@@ -50,7 +50,7 @@ class SupportState(TypedDict, total=False):
     intent_confidence: float
     entities: dict[str, str]
     hardware_suspected: bool
-    severity: str | None  # low | high | critical
+    severity: Literal["low", "high", "critical"] | None
 
     # Dialog Manager (LSC-009)
     slots: list[Slot]  # built from the ontology slot schema

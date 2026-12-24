@@ -3,6 +3,7 @@
 import os
 
 from langchain_core.language_models import BaseChatModel
+from langchain_core.messages import SystemMessage
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.runnables import Runnable
 from langchain_openai import ChatOpenAI
@@ -15,7 +16,7 @@ GROQ_MODEL_NAME = "openai/gpt-oss-120b"
 
 CLASSIFICATION_PROMPT = ChatPromptTemplate.from_messages(
     [
-        ("system", CLASSIFICATION_SYSTEM_PROMPT),
+        SystemMessage(content=CLASSIFICATION_SYSTEM_PROMPT),
         ("human", "{message}"),
     ]
 )

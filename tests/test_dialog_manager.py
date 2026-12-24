@@ -24,6 +24,7 @@ from ontology import (
     GENERIC_SLOT_SCHEMA,
     SLOT_SCHEMAS,
     DialogDecision,
+    ExtractedEntities,
     IssueCategory,
     SlotUpdate,
     slot_schema_for,
@@ -192,6 +193,17 @@ def test_build_slots_prefills_from_entities_and_device_and_keeps_answers() -> No
     assert values["when"] == "idle"  # earlier answer beats the entity
     assert values["model"] == "MacBook Air M2"
     assert values["recent_change"] is None
+
+
+def test_build_slots_accepts_classifier_extracted_entities_model() -> None:
+    slots = build_slots(
+        SLOT_SCHEMAS[IssueCategory.THERMAL],
+        entities=ExtractedEntities(model="MacBook Air M2", activity="video export"),
+    )
+
+    values = _values(slots)
+    assert values["model"] == "MacBook Air M2"
+    assert values["when"] == "video export"
 
 
 def test_build_slots_takes_serial_from_device_set_by_input_guard() -> None:

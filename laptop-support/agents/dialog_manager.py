@@ -16,6 +16,7 @@ from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.runnables import Runnable
 from ontology import DialogDecision, SlotSpec, slot_schema_for
 from prompts import DIALOG_MANAGER_SYSTEM_PROMPT
+from pydantic import BaseModel
 from state import UNKNOWN_SLOT_VALUE, Slot
 
 MAX_PROBES = 4
@@ -129,7 +130,7 @@ def clean_slot_value(name: str, value: str | None) -> str | None:
 def build_slots(
     schema: Sequence[SlotSpec],
     existing: Sequence[Slot | Mapping[str, Any]] = (),
-    entities: Mapping[str, str] | None = None,
+    entities: Mapping[str, str] | BaseModel | None = None,
     device: Mapping[str, Any] | None = None,
 ) -> list[Slot]:
     """Slots for the schema, keeping earlier answers, then classifier entities and device data."""
@@ -138,6 +139,8 @@ def build_slots(
         slot = slot if isinstance(slot, Slot) else Slot.model_validate(slot)
         if slot.filled:
             known[slot.name] = slot.value
+    if isinstance(entities, BaseModel):
+        entities = entities.model_dump(exclude_none=True)
     entities = {key.lower(): value for key, value in (entities or {}).items()}
     device = device or {}
 

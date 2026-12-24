@@ -80,3 +80,22 @@ def test_state_before_and_after_a_customer_answer() -> None:
     assert [m.id for m in after["messages"]] == ["h1", "a1", "h2"]
     assert [slot.filled for slot in after["slots"]] == [True, False]
     assert before["slots"][0].filled is False
+
+
+def test_support_state_appends_messages_across_graph_nodes() -> None:
+    def respond(_: SupportState) -> dict[str, list[AIMessage]]:
+        return {"messages": [AIMessage(content="How can I help?")]}
+
+    graph = StateGraph(SupportState)
+    graph.add_node("respond", respond)
+    graph.add_edge(START, "respond")
+    graph.add_edge("respond", END)
+
+    result = graph.compile().invoke(
+        {"messages": [HumanMessage(content="My laptop is hot")]}
+    )
+
+    assert [message.content for message in result["messages"]] == [
+        "My laptop is hot",
+        "How can I help?",
+    ]
