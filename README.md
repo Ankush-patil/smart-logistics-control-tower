@@ -265,3 +265,35 @@ git --no-pager status
 ```
 
 Review the diff, confirm no secrets or generated files are included, and then push the feature branch.
+
+## 10. Dialog Manager (LSC-009)
+
+`laptop-support/agents/dialog_manager.py` fills the slot schema for the detected issue and asks only for missing details, with **at most four questions**. It follows the Conversational agent pattern: a versioned prompt in `prompts.py`, a Pydantic output (`DialogDecision` in `ontology.py`) and `build_dialog_chain(model)`. Plain code enforces the rules, so they still hold when the LLM misbehaves.
+
+- **Slot schemas** (`ontology.py`): `SLOT_SCHEMAS` has required and optional slots per category, in priority order.
+  - `DISPATCH_SLOT_SCHEMA` (serial, damage type, pincode, service mode, preferred slot) replaces the category schema when `hardware_suspected` is true.
+  - `GENERIC_SLOT_SCHEMA` is used when the category is unknown.
+- **State** (`state.py`): `SupportState` and `Slot` (LSC-002). A slot counts as filled once it has a value, including `"unknown"`, so it is never asked again.
+- **One step** (`run_dialog_manager(state, chain)`):
+  1. Builds slots, keeping earlier answers and pre-filling from classifier `entities` and `device`. `device["serial"]` is set by the input guard.
+  2. The LLM extracts values from the latest reply. Unknown slot names, masked placeholders like `[SERIAL]` and invalid values are rejected. Pincode, service mode and "I don't know" also have deterministic rules.
+  3. It decides whether to ask:
+     - only about missing **required** slots;
+     - at most 2 per question;
+     - only while `probe_count < 4`;
+     - on the software route, only while `intent_confidence < 0.85`. The hardware route always collects the dispatch slots.
+  4. It uses the LLM's question only if it targets valid missing slots; otherwise it falls back to the schema wording. An LLM error also falls back.
+- **Graph pieces for LSC-012:** the `make_dialog_manager_agent(chain)` node, the `ask_probe` node (sends the question and increments `probe_count`), and the `route_after_dm` router. Critical severity routes to Dispatch with no probing; high severity (a liquid spill) uses the dispatch slots, so serial and pincode are asked first. For checkpointers, pass `JsonPlusSerializer(allowed_msgpack_modules=CHECKPOINT_ALLOWED_TYPES)` from `state.py` so `Slot` is restored without warnings.
+
+```text
+conversational -> dialog_manager -> route_after_dm --ask_probe--> ask_probe -> output_guard -> END (wait for reply)
+                                                  \--planner---> planner
+                                                  \--dispatch--> dispatch
+```
+
+Run:
+
+```bash
+uv run pytest -q tests/test_dialog_manager.py tests/test_state.py
+uv run python laptop-support/demo_dialog.py   # live, needs GROQ_API_KEY
+```
