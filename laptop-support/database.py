@@ -135,11 +135,35 @@ def seed_db(db_path: str | Path = DEFAULT_DB_PATH) -> None:
     now = "2026-12-11T10:00:00Z"
 
     customers = [
-        ("CUST-101", "Aarav Sharma", "aarav.sharma@example.com", "+91-9876500101", "560034"),
-        ("CUST-102", "Neha Verma", "neha.verma@example.com", "+91-9876500102", "560034"),
+        (
+            "CUST-101",
+            "Aarav Sharma",
+            "aarav.sharma@example.com",
+            "+91-9876500101",
+            "560034",
+        ),
+        (
+            "CUST-102",
+            "Neha Verma",
+            "neha.verma@example.com",
+            "+91-9876500102",
+            "560034",
+        ),
         ("CUST-103", "Rohan Das", "rohan.das@example.com", "+91-9876500103", "751024"),
-        ("CUST-104", "Priya Nair", "priya.nair@example.com", "+91-9876500104", "400001"),
-        ("CUST-105", "Vikram Menon", "vikram.menon@example.com", "+91-9876500105", "560034"),
+        (
+            "CUST-104",
+            "Priya Nair",
+            "priya.nair@example.com",
+            "+91-9876500104",
+            "400001",
+        ),
+        (
+            "CUST-105",
+            "Vikram Menon",
+            "vikram.menon@example.com",
+            "+91-9876500105",
+            "560034",
+        ),
     ]
 
     devices = [
@@ -178,14 +202,70 @@ def seed_db(db_path: str | Path = DEFAULT_DB_PATH) -> None:
 
     # Covers all 6 IssueCategory values from ontology.py
     parts = [
-        ("PRT-001", "cooling fan", IssueCategory.THERMAL.value, "NexaBook Pro 14", "400001", 5, 3500),
-        ("PRT-002", "wifi module", IssueCategory.WIFI_NETWORK.value, "NexaBook Pro 14", "751024", 3, 2800),
-        ("PRT-003", "logic board", IssueCategory.POWER_BATTERY.value, "ApexBook Pro 14", "560034", 4, 42000),
-        ("PRT-004", "battery pack", IssueCategory.POWER_BATTERY.value, "ApexBook Air M2", "560034", 7, 11500),
-        ("PRT-005", "display assembly", IssueCategory.DISPLAY.value, "NexaBook Pro 14", "560034", 2, 18500),
+        (
+            "PRT-001",
+            "cooling fan",
+            IssueCategory.THERMAL.value,
+            "NexaBook Pro 14",
+            "400001",
+            5,
+            3500,
+        ),
+        (
+            "PRT-002",
+            "wifi module",
+            IssueCategory.WIFI_NETWORK.value,
+            "NexaBook Pro 14",
+            "751024",
+            3,
+            2800,
+        ),
+        (
+            "PRT-003",
+            "logic board",
+            IssueCategory.POWER_BATTERY.value,
+            "ApexBook Pro 14",
+            "560034",
+            4,
+            42000,
+        ),
+        (
+            "PRT-004",
+            "battery pack",
+            IssueCategory.POWER_BATTERY.value,
+            "ApexBook Air M2",
+            "560034",
+            7,
+            11500,
+        ),
+        (
+            "PRT-005",
+            "display assembly",
+            IssueCategory.DISPLAY.value,
+            "NexaBook Pro 14",
+            "560034",
+            2,
+            18500,
+        ),
         # Out-of-stock edge case part
-        ("PRT-006", "nvme ssd", IssueCategory.PERFORMANCE_SOFTWARE.value, "NexaBook Ultra 13", "560034", 0, 8500),
-        ("PRT-007", "keyboard deck", IssueCategory.INPUT_DEVICES.value, "ApexBook Pro 14", "560034", 6, 12000),
+        (
+            "PRT-006",
+            "nvme ssd",
+            IssueCategory.PERFORMANCE_SOFTWARE.value,
+            "NexaBook Ultra 13",
+            "560034",
+            0,
+            8500,
+        ),
+        (
+            "PRT-007",
+            "keyboard deck",
+            IssueCategory.INPUT_DEVICES.value,
+            "ApexBook Pro 14",
+            "560034",
+            6,
+            12000,
+        ),
     ]
 
     slots = [
@@ -197,15 +277,25 @@ def seed_db(db_path: str | Path = DEFAULT_DB_PATH) -> None:
     ]
 
     with get_connection(db_path) as conn:
-        conn.executemany("INSERT OR IGNORE INTO customers VALUES (?, ?, ?, ?, ?)", customers)
-        conn.executemany("INSERT OR IGNORE INTO devices VALUES (?, ?, ?, ?, ?)", devices)
-        conn.executemany("INSERT OR IGNORE INTO warranty VALUES (?, ?, ?, ?, ?, ?)", warranties)
+        conn.executemany(
+            "INSERT OR IGNORE INTO customers VALUES (?, ?, ?, ?, ?)", customers
+        )
+        conn.executemany(
+            "INSERT OR IGNORE INTO devices VALUES (?, ?, ?, ?, ?)", devices
+        )
+        conn.executemany(
+            "INSERT OR IGNORE INTO warranty VALUES (?, ?, ?, ?, ?, ?)", warranties
+        )
         conn.executemany(
             "INSERT OR IGNORE INTO device_telemetry VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             telemetry,
         )
-        conn.executemany("INSERT OR IGNORE INTO parts_inventory VALUES (?, ?, ?, ?, ?, ?, ?)", parts)
-        conn.executemany("INSERT OR IGNORE INTO technician_slots VALUES (?, ?, ?, ?, ?, ?)", slots)
+        conn.executemany(
+            "INSERT OR IGNORE INTO parts_inventory VALUES (?, ?, ?, ?, ?, ?, ?)", parts
+        )
+        conn.executemany(
+            "INSERT OR IGNORE INTO technician_slots VALUES (?, ?, ?, ?, ?, ?)", slots
+        )
 
 
 def create_work_order(

@@ -1,15 +1,15 @@
 """LangGraph orchestration for the Laptop Support Copilot."""
 
-from langchain_core.messages import HumanMessage
-from langgraph.graph import END, START, StateGraph
-
 from agents.conversational import classify_issue
 from agents.dialog_manager import (
     ask_probe,
     make_dialog_manager_agent,
     route_after_dm,
 )
+from langchain_core.messages import HumanMessage
+from langgraph.graph import END, START, StateGraph
 from state import SupportState
+from tool_budget import execute_budgeted_tool
 
 
 def route_entry(state: SupportState):
@@ -58,16 +58,26 @@ def make_classify_node(chain):
 
     return classify_node
 
-#connect a fake Planner node and test the software route, as outlined in the previous step.
+
+# connect a fake Planner node and test the software route, as outlined in the previous step.
 def fake_planner(state: SupportState) -> dict:
-    """Return a sample troubleshooting plan."""
+    def fake_knowledge_search():
+        return {"article_id": "KB-001"}
+
+    tool_update = execute_budgeted_tool(
+        fake_knowledge_search,
+        state.get("tool_call_count", 0),
+    )
+
     return {
+        **tool_update,
         "plan": {
             "steps": ["Check the Wi-Fi connection."],
             "status": "prepared",
         },
         "trace": ["planner"],
     }
+
 
 def fake_dispatch(state: SupportState) -> dict:
     """Return a simulated dispatch result."""
@@ -77,13 +87,17 @@ def fake_dispatch(state: SupportState) -> dict:
             "issue_category": state.get("category"),
         },
         "trace": ["dispatch"],
+        "tool_call_count": state.get("tool_call_count", 0),
+        "tool_result": state.get("tool_result"),
     }
+
 
 def route_after_planner(state: SupportState):
     if state.get("resolved") is False:
         return "dispatch"
 
     return "end"
+
 
 def build_graph(checkpointer=None, classification_chain=None):
     """Build and compile the support workflow."""
@@ -98,7 +112,6 @@ def build_graph(checkpointer=None, classification_chain=None):
 
     dialog_manager = make_dialog_manager_agent()
 
-
     def traced_dialog_manager(state: SupportState) -> dict:
         update = dialog_manager(state)
 
@@ -108,10 +121,10 @@ def build_graph(checkpointer=None, classification_chain=None):
         }
 
     builder.add_node(
-    "dialog_manager",
-    traced_dialog_manager,
+        "dialog_manager",
+        traced_dialog_manager,
     )
-    
+
     def traced_ask_probe(state: SupportState) -> dict:
         update = ask_probe(state)
 
@@ -119,7 +132,6 @@ def build_graph(checkpointer=None, classification_chain=None):
             **update,
             "trace": ["ask_probe"],
         }
-
 
     builder.add_node("ask_probe", traced_ask_probe)
 
@@ -140,8 +152,6 @@ def build_graph(checkpointer=None, classification_chain=None):
         },
     )
 
-    
-
     # 3. Connect classification to Dialog Manager
     builder.add_edge(
         "classify",
@@ -150,13 +160,14 @@ def build_graph(checkpointer=None, classification_chain=None):
 
     # 4. Choose the route after Dialog Manager
     builder.add_conditional_edges(
-    "dialog_manager",
-    route_after_dm,
-    {
-        "ask_probe": "ask_probe",
-        "planner": "planner",
-        "dispatch": "dispatch",
-    }, )
+        "dialog_manager",
+        route_after_dm,
+        {
+            "ask_probe": "ask_probe",
+            "planner": "planner",
+            "dispatch": "dispatch",
+        },
+    )
 
     # 5. End the turn after asking a question
     builder.add_edge(
@@ -165,17 +176,15 @@ def build_graph(checkpointer=None, classification_chain=None):
     )
 
     builder.add_conditional_edges(
-    "planner",
-    route_after_planner,
-    {
-        "dispatch": "dispatch",
-        "end": END,
-    },
+        "planner",
+        route_after_planner,
+        {
+            "dispatch": "dispatch",
+            "end": END,
+        },
     )
 
     builder.add_edge("dispatch", END)
 
     # 6. Compile with optional checkpointing
     return builder.compile(checkpointer=checkpointer)
-
-

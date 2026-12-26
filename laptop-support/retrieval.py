@@ -1,4 +1,4 @@
-﻿"""Hybrid knowledge-base retrieval and reranking (LSC-003 ingestion + LSC-005 hybrid search)."""
+"""Hybrid knowledge-base retrieval and reranking (LSC-003 ingestion + LSC-005 hybrid search)."""
 
 import json
 import sys
@@ -350,7 +350,9 @@ if __name__ == "__main__":
     try:
         kb_count = ingest_kb_articles(client)
         case_count = ingest_resolved_cases(client)
-        print(f"Indexed {kb_count} KB chunks into 'kb_articles' and {case_count} cases into 'resolved_cases'")
+        print(
+            f"Indexed {kb_count} KB chunks into 'kb_articles' and {case_count} cases into 'resolved_cases'"
+        )
     finally:
         client.close()
 
@@ -360,7 +362,10 @@ if __name__ == "__main__":
         model="MacBook Air M2",
     )
     for rank, h in enumerate(hits, 1):
-        print(f"[{rank}] {h['id']} ({h['collection']}) | cat={h['category']} | model={h['model']} | score={h['rerank_score']:.4f}")
+        print(
+            f"[{rank}] {h['id']} ({h['collection']}) | cat={h['category']} | model={h['model']} | score={h['rerank_score']:.4f}"
+        )
+
 
 def search_knowledge_base(
     query: str,

@@ -1,4 +1,4 @@
-﻿"""LSC-003: Generate synthetic KB articles (data/kb/*.md) and resolved cases (data/resolved_cases.json)."""
+"""LSC-003: Generate synthetic KB articles (data/kb/*.md) and resolved cases (data/resolved_cases.json)."""
 
 import json
 import sys
@@ -159,7 +159,7 @@ SYNTHETIC_RESOLVED_CASES = [
         "resolution_steps": [
             "Verified fan_status ok (3400 RPM) and THERMAL_INDEXING_SPIKE in telemetry.",
             "Kept laptop plugged in on a flat desk for 90 minutes to finish indexing.",
-            "Performed 30-second full shutdown and restart; idle temp returned to normal."
+            "Performed 30-second full shutdown and restart; idle temp returned to normal.",
         ],
         "outcome": "resolved_self_service",
         "is_synthetic": True,
@@ -172,7 +172,7 @@ SYNTHETIC_RESOLVED_CASES = [
         "root_cause": "Faulty wireless driver update affecting 14 peer devices",
         "resolution_steps": [
             "Confirmed WLAN_DRIVER_TIMEOUT and 14 peer tags affected.",
-            "Renewed DHCP lease and rolled back Wi-Fi driver to prior stable build."
+            "Renewed DHCP lease and rolled back Wi-Fi driver to prior stable build.",
         ],
         "outcome": "resolved_self_service",
         "is_synthetic": True,
@@ -185,7 +185,7 @@ SYNTHETIC_RESOLVED_CASES = [
         "root_cause": "Wake for network access enabled with Bluetooth peripherals",
         "resolution_steps": [
             "Set 'Wake for network access' to Never in Settings -> Battery -> Options.",
-            "Verified battery health at 94% Normal."
+            "Verified battery health at 94% Normal.",
         ],
         "outcome": "resolved_self_service",
         "is_synthetic": True,
@@ -198,7 +198,7 @@ SYNTHETIC_RESOLVED_CASES = [
         "root_cause": "Auto-brightness sensor oscillation",
         "resolution_steps": [
             "Disabled Automatically adjust brightness in Display settings.",
-            "Restarted laptop; flickering stopped."
+            "Restarted laptop; flickering stopped.",
         ],
         "outcome": "resolved_self_service",
         "is_synthetic": True,
@@ -211,7 +211,7 @@ SYNTHETIC_RESOLVED_CASES = [
         "root_cause": "Degraded NVMe SSD with bad sectors",
         "resolution_steps": [
             "Backed up user data immediately.",
-            "Created Dispatch work order for nvme ssd replacement."
+            "Created Dispatch work order for nvme ssd replacement.",
         ],
         "outcome": "dispatched_hardware",
         "is_synthetic": True,
@@ -224,7 +224,7 @@ SYNTHETIC_RESOLVED_CASES = [
         "root_cause": "Accessibility setting 'Ignore built-in trackpad' stuck active",
         "resolution_steps": [
             "Navigated via keyboard to Accessibility -> Pointer Control.",
-            "Unchecked 'Ignore built-in trackpad when mouse is present'."
+            "Unchecked 'Ignore built-in trackpad when mouse is present'.",
         ],
         "outcome": "resolved_self_service",
         "is_synthetic": True,
@@ -247,7 +247,9 @@ def generate_files(kb_dir: Path = KB_DIR, cases_file: Path = CASES_FILE) -> None
             f"is_synthetic: true\n"
             f"---\n\n"
         )
-        filename.write_text(header + article["content"].strip() + "\n", encoding="utf-8")
+        filename.write_text(
+            header + article["content"].strip() + "\n", encoding="utf-8"
+        )
 
     cases_file.write_text(
         json.dumps(SYNTHETIC_RESOLVED_CASES, indent=2) + "\n",

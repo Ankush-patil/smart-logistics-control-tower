@@ -4,12 +4,12 @@ Every agent node reads and writes this one LangGraph state. Add new fields here
 rather than ad hoc in a node, so the trace stays consistent.
 """
 
+from operator import add
 from typing import Annotated, Any, Literal, TypedDict
 
 from langchain_core.messages import AnyMessage
 from langgraph.graph.message import add_messages
 from pydantic import BaseModel, Field, field_validator
-from operator import add 
 
 UNKNOWN_SLOT_VALUE = "unknown"
 
@@ -66,4 +66,6 @@ class SupportState(TypedDict, total=False):
     guard_flags: list[str]
     resolved: bool | None
 
-    trace: Annotated[list[str], add] 
+    trace: Annotated[list[str], add]
+    tool_call_count: int
+    tool_result: dict[str, Any] | None

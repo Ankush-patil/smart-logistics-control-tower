@@ -1,4 +1,4 @@
-﻿"""Unit and integration tests for LSC-003 (KB/Case ingestion) and LSC-005 (Hybrid Retrieval)."""
+"""Unit and integration tests for LSC-003 (KB/Case ingestion) and LSC-005 (Hybrid Retrieval)."""
 
 import json
 import sys
@@ -50,7 +50,10 @@ def test_resolved_cases_json_matches_ontology():
 def test_normalize_category():
     assert normalize_category("thermal.overheating") == IssueCategory.THERMAL.value
     assert normalize_category("wifi_network") == IssueCategory.WIFI_NETWORK.value
-    assert normalize_category("power_battery.no_power") == IssueCategory.POWER_BATTERY.value
+    assert (
+        normalize_category("power_battery.no_power")
+        == IssueCategory.POWER_BATTERY.value
+    )
     assert normalize_category("invalid") is None
 
 

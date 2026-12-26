@@ -1,14 +1,8 @@
 """Unit tests for SQLite schema, repeatable seeding, and ontology alignment (LSC-004)."""
 
-import sys
 from pathlib import Path
 
 import pytest
-
-APP_DIR = Path(__file__).resolve().parent.parent / "laptop-support"
-if str(APP_DIR) not in sys.path:
-    sys.path.insert(0, str(APP_DIR))
-
 from database import create_work_order, get_connection, seed_db
 from ontology import ISSUE_CATEGORIES, IssueCategory
 
@@ -34,7 +28,9 @@ def test_parts_cover_all_six_ontology_categories(tmp_path: Path) -> None:
 
     expected_categories = {cat.value for cat in ISSUE_CATEGORIES}
     with get_connection(db_file) as conn:
-        rows = conn.execute("SELECT DISTINCT issue_category FROM parts_inventory").fetchall()
+        rows = conn.execute(
+            "SELECT DISTINCT issue_category FROM parts_inventory"
+        ).fetchall()
         seeded_categories = {row["issue_category"] for row in rows}
 
     assert seeded_categories == expected_categories

@@ -14,7 +14,7 @@ from agents.conversational import (
 )
 from golden_dataset import GOLDEN_DATASET, ExpectedClassification, GoldenExample
 
-#from unseen_dataset import UNSEEN_DATASET as GOLDEN_DATASET
+# from unseen_dataset import UNSEEN_DATASET as GOLDEN_DATASET
 from langchain_core.exceptions import OutputParserException
 from langchain_core.runnables import Runnable
 from langchain_openai.chat_models.base import OpenAIInvalidRequestError
@@ -301,7 +301,9 @@ def calculate_entity_metrics(
     for record in records:
         expected = set(record.expected["entities"].items())
         actual = (
-            set(record.actual.entities.model_dump(exclude_none=True).items()) if record.actual is not None else set()
+            set(record.actual.entities.model_dump(exclude_none=True).items())
+            if record.actual is not None
+            else set()
         )
 
         metrics = calculate_set_metrics(

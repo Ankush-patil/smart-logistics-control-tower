@@ -13,8 +13,13 @@ APP_DIR = Path(__file__).resolve().parent
 if str(APP_DIR) not in sys.path:
     sys.path.insert(0, str(APP_DIR))
 
-from database import DEFAULT_DB_PATH, create_work_order, get_connection, seed_db
-from ontology import IssueCategory
+from database import (  # noqa: E402
+    DEFAULT_DB_PATH,
+    create_work_order,
+    get_connection,
+    seed_db,
+)
+from ontology import IssueCategory  # noqa: E402
 
 mcp = FastMCP("laptop_support_mcp")
 
@@ -80,7 +85,9 @@ def run_diagnostics(serial: str) -> dict:
         return {"found": False, "serial": serial, "error": "Telemetry not found."}
 
     data = dict(row)
-    peer_affected = data["peer_tags_affected_count"] >= 5 and data["recent_os_update"] == 1
+    peer_affected = (
+        data["peer_tags_affected_count"] >= 5 and data["recent_os_update"] == 1
+    )
     hardware_fault = (
         data["fan_status"] == "failed"
         or data["smart_disk_health_pct"] < 30
@@ -89,10 +96,14 @@ def run_diagnostics(serial: str) -> dict:
 
     if peer_affected and not hardware_fault:
         diagnosis = "FLEET_SOFTWARE_REGRESSION"
-        recommended_action = "Apply software/driver rollback or indexing fix; do NOT dispatch hardware."
+        recommended_action = (
+            "Apply software/driver rollback or indexing fix; do NOT dispatch hardware."
+        )
     elif hardware_fault:
         diagnosis = "CONFIRMED_HARDWARE_FAULT"
-        recommended_action = "Proceed with warranty, spare-part, and technician dispatch checks."
+        recommended_action = (
+            "Proceed with warranty, spare-part, and technician dispatch checks."
+        )
     else:
         diagnosis = "INCONCLUSIVE_MONITOR"
         recommended_action = "Run guided troubleshooting steps first."

@@ -1,9 +1,8 @@
 """Minimal startup UI for Laptop Support Copilot."""
 
-import streamlit as st
-
-from state import SupportState
 import ontology
+import streamlit as st
+from state import SupportState
 
 
 def main() -> None:
@@ -23,5 +22,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-
-    

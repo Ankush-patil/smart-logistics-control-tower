@@ -1,16 +1,10 @@
 """Unit tests for all 7 FastMCP tools (LSC-006)."""
 
 import asyncio
-import sys
 from pathlib import Path
 
-import pytest
-
-APP_DIR = Path(__file__).resolve().parent.parent / "laptop-support"
-if str(APP_DIR) not in sys.path:
-    sys.path.insert(0, str(APP_DIR))
-
 import mcp_server
+import pytest
 
 
 @pytest.fixture()
@@ -79,7 +73,9 @@ def test_warranty_parts_slots_and_dispatch_flow(temp_db: Path) -> None:
     )
     assert parts["available"] is True
 
-    slots = mcp_server.get_technician_slots(pincode_region="560034", service_mode="onsite")
+    slots = mcp_server.get_technician_slots(
+        pincode_region="560034", service_mode="onsite"
+    )
     assert slots["available_count"] >= 1
     chosen_slot = slots["slots"][0]
 
@@ -99,5 +95,7 @@ def test_warranty_parts_slots_and_dispatch_flow(temp_db: Path) -> None:
     assert order_res["work_order"]["work_order_id"].startswith("WO-")
 
     # Slot should no longer appear as available
-    remaining = mcp_server.get_technician_slots(pincode_region="560034", service_mode="onsite")
+    remaining = mcp_server.get_technician_slots(
+        pincode_region="560034", service_mode="onsite"
+    )
     assert remaining["available_count"] == 0

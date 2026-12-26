@@ -37,6 +37,7 @@ HARDWARE_SUSPECTED_FLAG = "hardware_suspected"
 #     confidence: float = Field(ge=0.0, le=1.0)
 #     hardware_suspected: bool
 
+
 class IntentType(str, Enum):
     OVERHEATING = "thermal.overheating"
     COOLING_FAILURE = "thermal.cooling_failure"
@@ -57,7 +58,6 @@ class IntentType(str, Enum):
     KEYBOARD_FAILURE = "input_devices.keyboard_failure"
 
 
-
 class ExtractedEntities(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -70,7 +70,6 @@ class ExtractedEntities(BaseModel):
     tab_count: str | None = None
     diagnostic_tool: str | None = None
     keyboard_layout: str | None = None
-
 
 
 class SymptomType(str, Enum):
@@ -102,6 +101,7 @@ class SymptomType(str, Enum):
 
     OTHER = "other"
 
+
 class ClassificationResult(BaseModel):
     category: IssueCategory
     intent: IntentType
@@ -112,9 +112,7 @@ class ClassificationResult(BaseModel):
 
     @model_validator(mode="after")
     def validate_intent_category(self):
-        if not self.intent.value.startswith(
-            self.category.value + "."
-        ):
+        if not self.intent.value.startswith(self.category.value + "."):
             raise ValueError("Intent must belong to category")
 
         return self

@@ -1,19 +1,23 @@
-from langchain_core.messages import AIMessage, HumanMessage
-
+import pytest
 from agents.dialog_manager import run_dialog_manager
-from graph import build_graph
+from graph import build_graph, make_classify_node
+from langchain_core.messages import AIMessage, HumanMessage
+from langchain_core.runnables import RunnableLambda
 from langgraph.checkpoint.memory import InMemorySaver
+from ontology import ClassificationResult
 
 
 def test_graph_preserves_state():
     graph = build_graph()
 
-    result = graph.invoke({
-        "category": "thermal",
-        "intent_confidence": 0.90,
-        "hardware_suspected": False,
-        "probe_count": 2,
-    })
+    result = graph.invoke(
+        {
+            "category": "thermal",
+            "intent_confidence": 0.90,
+            "hardware_suspected": False,
+            "probe_count": 2,
+        }
+    )
 
     assert result["category"] == "thermal"
     assert result["probe_count"] == 2
@@ -26,9 +30,7 @@ def test_dialog_manager_node():
         "intent_confidence": 0.5,
         "hardware_suspected": False,
         "probe_count": 0,
-        "messages": [
-            HumanMessage(content="My laptop keeps losing Wi-Fi.")
-        ],
+        "messages": [HumanMessage(content="My laptop keeps losing Wi-Fi.")],
     }
 
     result = run_dialog_manager(state)
@@ -41,16 +43,16 @@ def test_dialog_manager_node():
 def test_graph_asks_probe():
     graph = build_graph()
 
-    result = graph.invoke({
-        "category": "wifi_network",
-        "intent": "wifi_network.intermittent_connection",
-        "intent_confidence": 0.5,
-        "hardware_suspected": False,
-        "probe_count": 0,
-        "messages": [
-            HumanMessage(content="My laptop keeps losing Wi-Fi.")
-        ],
-    })
+    result = graph.invoke(
+        {
+            "category": "wifi_network",
+            "intent": "wifi_network.intermittent_connection",
+            "intent_confidence": 0.5,
+            "hardware_suspected": False,
+            "probe_count": 0,
+            "messages": [HumanMessage(content="My laptop keeps losing Wi-Fi.")],
+        }
+    )
 
     assert result["category"] == "wifi_network"
     assert result["slots"]
@@ -62,35 +64,27 @@ def test_graph_asks_probe():
     assert len(result["messages"]) == 2
     assert isinstance(result["messages"][0], HumanMessage)
     assert isinstance(result["messages"][1], AIMessage)
-    
+
 
 def test_graph_remembers_conversation():
     memory = InMemorySaver()
     graph = build_graph(checkpointer=memory)
 
-    config = {
-        "configurable": {
-            "thread_id": "customer-001"
-        }
-    }
+    config = {"configurable": {"thread_id": "customer-001"}}
 
     graph.invoke(
         {
             "category": "thermal",
             "severity": "critical",
             "probe_count": 0,
-            "messages": [
-                HumanMessage(content="My laptop is overheating.")
-            ],
+            "messages": [HumanMessage(content="My laptop is overheating.")],
         },
         config=config,
     )
 
     result = graph.invoke(
         {
-            "messages": [
-                HumanMessage(content="The laptop is Dell.")
-            ],
+            "messages": [HumanMessage(content="The laptop is Dell.")],
         },
         config=config,
     )
@@ -124,12 +118,11 @@ def test_graph_keeps_threads_separate():
     assert state_1["category"] == "thermal"
     assert state_2["category"] == "wifi_network"
 
+
 def test_graph_processes_customer_reply():
     graph = build_graph(checkpointer=InMemorySaver())
 
-    config = {
-        "configurable": {"thread_id": "wifi-case-001"}
-    }
+    config = {"configurable": {"thread_id": "wifi-case-001"}}
 
     first = graph.invoke(
         {
@@ -138,9 +131,7 @@ def test_graph_processes_customer_reply():
             "intent_confidence": 0.5,
             "hardware_suspected": False,
             "probe_count": 0,
-            "messages": [
-                HumanMessage(content="My laptop keeps losing Wi-Fi.")
-            ],
+            "messages": [HumanMessage(content="My laptop keeps losing Wi-Fi.")],
         },
         config=config,
     )
@@ -151,45 +142,32 @@ def test_graph_processes_customer_reply():
     assert first["probe_count"] == 1
 
     second = graph.invoke(
-        {
-            "messages": [
-                HumanMessage(content="Only on my home Wi-Fi.")
-            ]
-        },
+        {"messages": [HumanMessage(content="Only on my home Wi-Fi.")]},
         config=config,
     )
 
     assert second["category"] == "wifi_network"
 
-    assert any(
-        slot.name in pending and slot.filled
-        for slot in second["slots"]
-    )
+    assert any(slot.name in pending and slot.filled for slot in second["slots"])
+
 
 def test_graph_stops_probing_at_limit():
     graph = build_graph()
 
-    result = graph.invoke({
-        "category": "wifi_network",
-        "intent": "wifi_network.intermittent_connection",
-        "intent_confidence": 0.5,
-        "hardware_suspected": False,
-        "probe_count": 4,
-        "messages": [
-            HumanMessage(content="My Wi-Fi keeps disconnecting.")
-        ],
-    })
+    result = graph.invoke(
+        {
+            "category": "wifi_network",
+            "intent": "wifi_network.intermittent_connection",
+            "intent_confidence": 0.5,
+            "hardware_suspected": False,
+            "probe_count": 4,
+            "messages": [HumanMessage(content="My Wi-Fi keeps disconnecting.")],
+        }
+    )
 
     assert result["probe_count"] == 4
     assert result["next_question"] is None
     assert len(result["messages"]) == 1
-
-
-from langchain_core.messages import HumanMessage
-from langchain_core.runnables import RunnableLambda
-
-from graph import make_classify_node
-from ontology import ClassificationResult
 
 
 def test_classify_node():
@@ -208,11 +186,7 @@ def test_classify_node():
     chain = RunnableLambda(fake_classification)
     node = make_classify_node(chain)
 
-    state = {
-        "messages": [
-            HumanMessage(content="My laptop overheats.")
-        ]
-    }
+    state = {"messages": [HumanMessage(content="My laptop overheats.")]}
 
     update = node(state)
 
@@ -221,6 +195,7 @@ def test_classify_node():
     assert update["intent_confidence"] == 0.92
     assert update["entities"]["model"] == "Dell"
     assert update["hardware_suspected"] is False
+
 
 def test_graph_classifies_new_case():
     def fake_classification(inputs):
@@ -233,18 +208,17 @@ def test_graph_classifies_new_case():
             entities={"model": "Dell"},
             confidence=0.92,
             hardware_suspected=False,
-            
         )
 
     chain = RunnableLambda(fake_classification)
 
     graph = build_graph(classification_chain=chain)
 
-    result = graph.invoke({
-        "messages": [
-            HumanMessage(content="My laptop overheats.")
-        ],
-    })
+    result = graph.invoke(
+        {
+            "messages": [HumanMessage(content="My laptop overheats.")],
+        }
+    )
 
     assert result["category"] == "thermal"
     assert result["intent"] == "thermal.overheating"
@@ -252,8 +226,9 @@ def test_graph_classifies_new_case():
     assert result["entities"]["model"] == "Dell"
     assert result["slots"]
     assert result["trace"][:2] == [
-    "classify",
-    "dialog_manager",]
+        "classify",
+        "dialog_manager",
+    ]
 
 
 def test_follow_up_skips_classification():
@@ -279,16 +254,12 @@ def test_follow_up_skips_classification():
     config = {"configurable": {"thread_id": "wifi-002"}}
 
     graph.invoke(
-        {
-            "messages": [HumanMessage(content="My Wi-Fi keeps disconnecting.")]
-        },
+        {"messages": [HumanMessage(content="My Wi-Fi keeps disconnecting.")]},
         config=config,
     )
 
     result = graph.invoke(
-        {
-            "messages": [HumanMessage(content="Only at home.")]
-        },
+        {"messages": [HumanMessage(content="Only at home.")]},
         config=config,
     )
 
@@ -300,16 +271,16 @@ def test_follow_up_skips_classification():
 def test_graph_routes_to_planner():
     graph = build_graph()
 
-    result = graph.invoke({
-        "category": "wifi_network",
-        "intent": "wifi_network.intermittent_connection",
-        "intent_confidence": 0.9,
-        "hardware_suspected": False,
-        "probe_count": 0,
-        "messages": [
-            HumanMessage(content="My Wi-Fi disconnects.")
-        ],
-    })
+    result = graph.invoke(
+        {
+            "category": "wifi_network",
+            "intent": "wifi_network.intermittent_connection",
+            "intent_confidence": 0.9,
+            "hardware_suspected": False,
+            "probe_count": 0,
+            "messages": [HumanMessage(content="My Wi-Fi disconnects.")],
+        }
+    )
 
     assert result["category"] == "wifi_network"
     assert result["plan"]["status"] == "prepared"
@@ -320,78 +291,82 @@ def test_graph_routes_to_planner():
 def test_graph_routes_to_dispatch():
     graph = build_graph()
 
-    result = graph.invoke({
-        "category": "power_battery",
-        "intent": "power_battery.battery_swelling",
-        "intent_confidence": 0.95,
-        "hardware_suspected": True,
-        "severity": "critical",
-        "probe_count": 0,
-        "messages": [
-            HumanMessage(content="My laptop battery is swollen.")
-        ],
-    })
+    result = graph.invoke(
+        {
+            "category": "power_battery",
+            "intent": "power_battery.battery_swelling",
+            "intent_confidence": 0.95,
+            "hardware_suspected": True,
+            "severity": "critical",
+            "probe_count": 0,
+            "messages": [HumanMessage(content="My laptop battery is swollen.")],
+        }
+    )
 
     assert result["dispatch_order"]["status"] == "prepared"
     assert result["dispatch_order"]["issue_category"] == "power_battery"
     assert result["probe_count"] == 0
     assert not result.get("plan")
 
+
 def test_failed_fix_routes_to_dispatch():
     graph = build_graph()
 
-    result = graph.invoke({
-        "category": "wifi_network",
-        "intent": "wifi_network.intermittent_connection",
-        "intent_confidence": 0.9,
-        "hardware_suspected": False,
-        "probe_count": 0,
-        "resolved": False,
-        "messages": [
-            HumanMessage(content="My Wi-Fi disconnects.")
-        ],
-    })
+    result = graph.invoke(
+        {
+            "category": "wifi_network",
+            "intent": "wifi_network.intermittent_connection",
+            "intent_confidence": 0.9,
+            "hardware_suspected": False,
+            "probe_count": 0,
+            "resolved": False,
+            "messages": [HumanMessage(content="My Wi-Fi disconnects.")],
+        }
+    )
 
     assert result["plan"]["status"] == "prepared"
     assert result["dispatch_order"]["status"] == "prepared"
     assert result["resolved"] is False
     assert result["trace"][-2:] == ["planner", "dispatch"]
 
+
 def test_resolved_fix_skips_dispatch():
     graph = build_graph()
 
-    result = graph.invoke({
-        "category": "wifi_network",
-        "intent": "wifi_network.intermittent_connection",
-        "intent_confidence": 0.9,
-        "hardware_suspected": False,
-        "probe_count": 0,
-        "resolved": True,
-        "messages": [
-            HumanMessage(content="My Wi-Fi disconnects.")
-        ],
-    })
+    result = graph.invoke(
+        {
+            "category": "wifi_network",
+            "intent": "wifi_network.intermittent_connection",
+            "intent_confidence": 0.9,
+            "hardware_suspected": False,
+            "probe_count": 0,
+            "resolved": True,
+            "messages": [HumanMessage(content="My Wi-Fi disconnects.")],
+        }
+    )
 
     assert result["plan"]["status"] == "prepared"
     assert result["resolved"] is True
     assert result.get("dispatch_order") is None
 
+
 def test_planner_records_trace():
     graph = build_graph()
 
-    result = graph.invoke({
-        "category": "wifi_network",
-        "intent": "wifi_network.intermittent_connection",
-        "intent_confidence": 0.9,
-        "hardware_suspected": False,
-        "probe_count": 0,
-        "messages": [
-            HumanMessage(content="My Wi-Fi disconnects.")
-        ],
-    })
+    result = graph.invoke(
+        {
+            "category": "wifi_network",
+            "intent": "wifi_network.intermittent_connection",
+            "intent_confidence": 0.9,
+            "hardware_suspected": False,
+            "probe_count": 0,
+            "messages": [HumanMessage(content="My Wi-Fi disconnects.")],
+        }
+    )
 
     assert "planner" in result["trace"]
     assert result["plan"]["status"] == "prepared"
+
 
 def test_failed_fix_complete_trace():
     def fake_classification(inputs):
@@ -408,12 +383,12 @@ def test_failed_fix_complete_trace():
         classification_chain=RunnableLambda(fake_classification),
     )
 
-    result = graph.invoke({
-        "messages": [
-            HumanMessage(content="My Wi-Fi keeps disconnecting.")
-        ],
-        "resolved": False,
-    })
+    result = graph.invoke(
+        {
+            "messages": [HumanMessage(content="My Wi-Fi keeps disconnecting.")],
+            "resolved": False,
+        }
+    )
 
     assert result["trace"] == [
         "classify",
@@ -421,3 +396,38 @@ def test_failed_fix_complete_trace():
         "planner",
         "dispatch",
     ]
+
+
+def test_planner_counts_tool_call():
+    graph = build_graph()
+
+    result = graph.invoke(
+        {
+            "category": "wifi_network",
+            "intent": "wifi_network.intermittent_connection",
+            "intent_confidence": 0.9,
+            "hardware_suspected": False,
+            "tool_call_count": 9,
+            "messages": [HumanMessage(content="My Wi-Fi disconnects.")],
+        }
+    )
+
+    assert result["tool_call_count"] == 10
+    assert result["tool_result"]["status"] == "success"
+    assert result["plan"]["status"] == "prepared"
+
+
+def test_planner_blocks_tool_call_at_limit():
+    graph = build_graph()
+
+    with pytest.raises(ValueError, match="Tool call limit reached"):
+        graph.invoke(
+            {
+                "category": "wifi_network",
+                "intent": "wifi_network.intermittent_connection",
+                "intent_confidence": 0.9,
+                "hardware_suspected": False,
+                "tool_call_count": 10,
+                "messages": [HumanMessage(content="My Wi-Fi disconnects.")],
+            }
+        )
