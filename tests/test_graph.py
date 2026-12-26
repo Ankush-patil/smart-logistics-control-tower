@@ -330,3 +330,41 @@ def test_graph_routes_to_dispatch():
     assert result["dispatch_order"]["issue_category"] == "power_battery"
     assert result["probe_count"] == 0
     assert not result.get("plan")
+
+def test_failed_fix_routes_to_dispatch():
+    graph = build_graph()
+
+    result = graph.invoke({
+        "category": "wifi_network",
+        "intent": "wifi_network.intermittent_connection",
+        "intent_confidence": 0.9,
+        "hardware_suspected": False,
+        "probe_count": 0,
+        "resolved": False,
+        "messages": [
+            HumanMessage(content="My Wi-Fi disconnects.")
+        ],
+    })
+
+    assert result["plan"]["status"] == "prepared"
+    assert result["dispatch_order"]["status"] == "prepared"
+    assert result["resolved"] is False
+
+def test_resolved_fix_skips_dispatch():
+    graph = build_graph()
+
+    result = graph.invoke({
+        "category": "wifi_network",
+        "intent": "wifi_network.intermittent_connection",
+        "intent_confidence": 0.9,
+        "hardware_suspected": False,
+        "probe_count": 0,
+        "resolved": True,
+        "messages": [
+            HumanMessage(content="My Wi-Fi disconnects.")
+        ],
+    })
+
+    assert result["plan"]["status"] == "prepared"
+    assert result["resolved"] is True
+    assert result.get("dispatch_order") is None

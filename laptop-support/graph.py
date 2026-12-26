@@ -144,7 +144,15 @@ def build_graph(checkpointer=None, classification_chain=None):
         END,
     )
 
-    builder.add_edge("planner", END)
+    builder.add_conditional_edges(
+    "planner",
+    route_after_planner,
+    {
+        "dispatch": "dispatch",
+        "end": END,
+    },
+    )
+    
     builder.add_edge("dispatch", END)
 
     # 6. Compile with optional checkpointing
