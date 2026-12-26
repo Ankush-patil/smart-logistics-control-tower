@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Laptop Support Copilot Architecture</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: an engineering spec a client can follow
+   IDEA a system blueprint sheet: one route through stations, shared services underneath
+   PICTURE the agent pipeline with its two return loops to the customer
+   COLOUR white / ink #101418, warm yellow #ffd84a marks agents, slate for services
+   TYPE Manrope 800 display + Manrope text
+   LAYOUT title + figures across the top, full-width diagram beneath; stacks on phone */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101418);--ink:light-dark(#101418,#e9edf1);--mute:light-dark(#4f5b67,#a3afbb);--y:#ffd84a;--yt:light-dark(#fff6cf,#3a3216);--sl:light-dark(#e8eef3,#1c252e);--line:light-dark(#d5dce2,#2c3742)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.08;letter-spacing:-.02em;text-wrap:balance;margin:0}
+h2{font-size:clamp(24px,3vw,32px);margin-bottom:12px}
+h3{font-size:18px}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+p{max-width:70ch;margin:0 0 12px}
+.lead{color:var(--mute)}
+pre,.scroll{overflow-x:auto}
+code,pre{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:13px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{text-align:left;font-weight:700;border-bottom:2px solid var(--ink);padding:8px 10px;vertical-align:bottom}
+td{border-bottom:1px solid var(--line);padding:9px 10px;vertical-align:top}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;font-weight:700;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+.top{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:32px;align-items:end}
+.top h1{font-size:clamp(32px,4.4vw,50px);font-weight:800}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.fg{padding:12px 14px;border-top:2px solid var(--ink)}
+.fg b{display:block;font-size:clamp(28px,3.4vw,40px);font-weight:800;line-height:1}
+.fg span{font-size:14px;color:var(--mute)}
+.fg.k{background:var(--y);color:#101418;border-color:#101418}.fg.k span{color:#3d3a2a}
+.nav{display:flex;gap:6px 18px;flex-wrap:wrap;margin-top:22px;font-size:14px;font-weight:600}
+.nav a{color:var(--ink);text-decoration:none;border-bottom:1px solid var(--line);padding:6px 0}
+.nav a:hover{border-color:var(--ink)}
+@media(min-width:900px){.nav{position:sticky;top:0;background:var(--bg);z-index:5}}
+@media(max-width:760px){.top{grid-template-columns:1fr}}
+</style>
+<header class="band" style="padding-bottom:12px">
+<div class="wrap">
+<div class="top">
+<div>
+<h1>Laptop support copilot: four agents on one shared state, buildable in 15 days</h1>
+<p class="lead" style="margin-top:14px">A customer describes a laptop problem in chat. Three core agents work out what's wrong, ask at most four follow-up questions, and return a fix based on knowledge-base articles and past resolved cases. When the problem is a failed part, or a fix doesn't work, a Dispatch agent hands the case to the human dispatch team with a ready work order: warranty status, the part needed and a technician slot.</p>
+</div>
+<div class="figs">
+<div class="fg k"><b>3 + 1</b><span>core agents + Dispatch agent</span></div>
+<div class="fg"><b>≤ 4</b><span>probing questions per issue</span></div>
+<div class="fg"><b>2</b><span>searches fused: BM25 + dense, then reranked</span></div>
+<div class="fg"><b>15</b><span>days to client demo</span></div>
+</div>
+</div>
+<nav class="nav scroll" aria-label="Sections">
+<a href="#arch">Architecture</a><a href="#agents">Agents</a><a href="#walk">Example chat</a><a href="#onto">Ontology</a><a href="#concepts">Agentic concepts</a><a href="#state">State & code</a><a href="#stack">Stack & repo</a><a href="#plan">15-day plan</a>
+</nav>
+</div>
+</header>
+
+<style>
+.dia{border:1px solid var(--line);padding:12px;overflow-x:auto}
+.dia svg{display:block;width:100%;min-width:760px;height:auto}
+.dia text{font-family:Manrope,system-ui,sans-serif}
+figcaption{font-size:14px;color:var(--mute);margin-top:10px;max-width:90ch}
+.key{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--mute);margin-top:8px}
+.key i{display:inline-block;width:14px;height:14px;vertical-align:-2px;margin-right:6px;border:1.5px solid var(--ink)}
+</style>
+<section class="band" id="arch" style="padding-top:20px">
+<div class="wrap">
+<h2>Software issues get a fix; hardware failures go to the dispatch team</h2>
+<figure style="margin:0">
+<div class="dia">
+<svg viewBox="0 0 1100 600" role="img" aria-label="Architecture: customer message passes input guardrails, conversational agent, dialog manager and planner agent, then output guardrails back to the customer. The dialog manager can loop back with up to four probing questions. Hardware failures route from the dialog manager to the Dispatch agent, which also takes failed fixes from the planner and sends a work order to the human dispatch team. Underneath sit context builder, memory, ontology store, hybrid RAG and the MCP tool server.">
+<defs>
+<marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+<marker id="arY" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#c89b00"/></marker>
+<marker id="arR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#c4321f"/></marker>
+</defs>
+<g style="color:var(--ink)" fill="none" stroke="currentColor">
+<!-- zone -->
+<rect x="185" y="92" width="895" height="340" fill="var(--sl)" stroke="var(--line)"/>
+<!-- answer loop -->
+<path d="M1025 250V30H60V250" stroke-width="2" marker-end="url(#ar)"/>
+<!-- probe loop -->
+<path d="M630 250V66H110V250" stroke="#c89b00" stroke-width="2.4" stroke-dasharray="7 5" marker-end="url(#arY)"/>
+<!-- main flow -->
+<path d="M160 290H198M330 290H358M520 290H548M710 290H738M900 290H928" stroke-width="2" marker-end="url(#ar)"/>
+<!-- dispatch -->
+<path d="M820 250V194" stroke-width="1.6" stroke-dasharray="4 4" marker-end="url(#ar)"/>
+<path d="M690 250V157H738" stroke="#c4321f" stroke-width="2.4" marker-end="url(#arR)"/>
+<path d="M900 165H965V248" stroke-width="1.6" marker-end="url(#ar)"/>
+<path d="M820 122V90" stroke="#c4321f" stroke-width="2.4" marker-end="url(#arR)"/>
+<!-- down to services -->
+<path d="M440 330V488M630 330V488M790 330V488M885 330V460H990V488M260 488V332" stroke-width="1.4" marker-end="url(#ar)"/>
+<path d="M90 488V334" stroke-width="1.2" stroke-dasharray="3 4" marker-end="url(#ar)"/>
+</g>
+<g font-size="12" fill="currentColor" style="color:var(--ink)">
+<text x="420" y="22" text-anchor="middle" font-weight="700">final answer · fix steps or dispatch confirmation</text>
+<text x="370" y="58" text-anchor="middle" font-weight="700" fill="#a07a00">probing question · max 4 turns</text>
+<text x="200" y="114" font-weight="700" fill="var(--mute)">LangGraph orchestrator · one shared state per chat thread</text>
+<text x="826" y="236" fill="var(--mute)">fix failed</text>
+<text x="696" y="236" font-weight="700" fill="#c4321f">hardware fault</text>
+<text x="828" y="112" font-weight="700" fill="#c4321f">work order</text>
+<text x="446" y="412" fill="var(--mute)">profile · history</text>
+<text x="636" y="412" fill="var(--mute)">next missing slot</text>
+<text x="784" y="468" text-anchor="end" fill="var(--mute)">hybrid search</text>
+<text x="940" y="452" text-anchor="middle" fill="var(--mute)">tool calls</text>
+<text x="266" y="412" fill="var(--mute)">per-agent context</text>
+<text x="96" y="412" fill="var(--mute)">scores</text>
+</g>
+<g id="boxes"></g>
+</svg>
+</div>
+<div class="key"><span><i style="background:var(--y)"></i>LLM agent</span><span><i style="background:var(--bg)"></i>guardrail node / customer</span><span><i style="background:var(--sl)"></i>shared service</span><span><i style="background:#c4321f"></i>hardware route to humans</span><span><i style="border-style:dashed"></i>offline or optional</span></div>
+<figcaption>Hardware cases take the red route: the Dialog Manager asks hardware-specific questions (serial, damage, diagnostics result, pincode), then hands off to the Dispatch agent instead of the Planner. Critical safety cases such as a swollen battery or burning smell skip probing entirely. Guardrails are graph nodes, not agents: they're cheap checks (regex plus one small classifier call), so they don't need their own reasoning loop. Every agent reads and writes the same LangGraph state, which keeps the trace easy to show in the demo.</figcaption>
+</figure>
+</div>
+</section>
+
+<style>
+.ag{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:8px}
+.card{padding:16px 18px;border:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
+.card.core{background:var(--yt);border-color:color-mix(in srgb,var(--y) 70%,var(--line))}
+.card h3{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.card h3 small{font-size:12px;font-weight:600;color:var(--mute);white-space:nowrap}
+.card dl{margin:0;font-size:14px;display:grid;grid-template-columns:5.5em minmax(0,1fr);gap:4px 10px}
+.card dt{font-weight:700;color:var(--mute)}.card dd{margin:0}
+.verdict{margin-top:18px;padding:14px 18px;border-left:4px solid var(--ink);background:var(--sl);max-width:none}
+</style>
+<section class="band" id="agents">
+<div class="wrap">
+<h2>Three agents you asked for, plus a Dispatch agent for hardware</h2>
+<p class="lead">Each agent has one job, a small prompt and a structured (Pydantic) output, so it can be tested on its own in the evals.</p>
+<div class="ag" id="agcards"></div>
+<p class="verdict"><b>Recommendation:</b> stop at these four. Turn safety and grounding into guardrail nodes rather than a separate "critic agent", and treat the MCP server as tooling, not an agent. The Dispatch agent also replaces the separate escalation agent from the first draft: a fix that fails and a broken part both end in the same place, a human with a work order. One agent for both keeps the MVP at four. The dispatch team itself stays human; in the demo they get a simple Streamlit queue page that shows incoming work orders.</p>
+</div>
+</section>
+
+<style>
+.chat{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;border:1px solid var(--line)}
+.turn{display:contents}
+.turn>div{padding:10px 14px;border-bottom:1px solid var(--line);font-size:15px}
+.turn .msg b{display:block;font-size:12px;color:var(--mute)}
+.turn .st{background:var(--sl);font-size:13px;font-family:"JetBrains Mono",ui-monospace,monospace;overflow-wrap:anywhere}
+.turn.bot .msg{background:var(--yt)}
+.chhead{display:contents;font-weight:700;font-size:13px}
+.chhead>div{padding:8px 14px;border-bottom:2px solid var(--ink)}
+@media(max-width:640px){.chat{grid-template-columns:1fr}.chhead>div:last-child{display:none}.turn .st{border-bottom:2px solid var(--line)}}
+</style>
+<section class="band" id="walk">
+<div class="wrap">
+<h2>Two demo scripts: a software fix, and a hardware dispatch</h2>
+<p class="lead">The right-hand column is what the Streamlit side panel shows on each turn.</p>
+<h3 style="margin:18px 0 8px">"My laptop is overheating": two probes, then a grounded fix</h3>
+<div class="chat" id="chat"><div class="chhead"><div>Conversation</div><div>Agent trace (shared state)</div></div></div>
+<h3 style="margin:26px 0 8px">"Spilled coffee, now it won't turn on": two probes, then a work order</h3>
+<div class="chat" id="chat2"><div class="chhead"><div>Conversation</div><div>Agent trace (shared state)</div></div></div>
+<p style="font-size:13px;color:var(--mute);margin-top:8px">Sample conversations, serial and work order numbers written for illustration.</p>
+</div>
+</section>
+
+<style>
+.onto svg{min-width:820px}
+.tx{margin-top:22px}
+</style>
+<section class="band" id="onto" style="background:var(--sl)">
+<div class="wrap">
+<h2>Ontology: issues link symptoms to slots, and resolutions to their sources</h2>
+<p class="lead">This model drives three things: the Conversational agent's intent labels, the Dialog Manager's slot schemas (what to ask), and the metadata filters on retrieval (search only cases for the same category and model).</p>
+<figure style="margin:0">
+<div class="dia onto" style="background:var(--bg)"><svg id="ontosvg" viewBox="0 0 980 450" role="img" aria-label="Ontology graph: Customer owns Device; Device covered by Warranty; Component replaced by Spare part; a hardware Symptom triggers a Dispatch order; Conversation is about Device and classified as Issue Category; Issue Category manifests as Symptom, affects Component, resolved by Resolution; Symptom described by Slot; Probe Question fills Slot; Resolution has Step, sourced from KB Article, learned from Resolved Case, falls back to Escalation; Feedback rates Resolution."></svg></div>
+<div class="key"><span><i style="background:var(--sl)"></i>asset (customer & device)</span><span><i style="background:var(--y)"></i>understanding (diagnosis)</span><span><i style="background:var(--bg)"></i>resolution & learning</span></div>
+<figcaption>Feedback closes the loop: when a customer confirms a fix worked, the conversation is summarised into a new Resolved Case and indexed, so the Planner learns from history.</figcaption>
+</figure>
+<div class="tx scroll">
+<h3 style="margin-bottom:8px">Issue taxonomy for the MVP: 6 categories plus the hardware route</h3>
+<p style="font-size:14px">Hardware failure works as a flag on top of any category, not as a seventh category. An overheating case becomes a dispatch case if diagnostics show the fan has failed.</p>
+<table class="stack"><thead><tr><th>Issue category</th><th>Example symptoms</th><th>Slots the Dialog Manager fills (in priority order)</th><th>Component</th></tr></thead><tbody id="tax"></tbody></table>
+</div>
+</div>
+</section>
+
+<section class="band" id="concepts">
+<div class="wrap">
+<h2>Where each agentic concept lives</h2>
+<p class="lead">Each concept below appears somewhere the client can see during the demo, either in the chat, the trace panel or the evals page.</p>
+<div class="scroll"><table class="stack"><thead><tr><th>Concept</th><th>What we build</th><th>Library</th><th>Shown in demo as</th></tr></thead><tbody id="conc"></tbody></table></div>
+</div>
+</section>
+
+<style>
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+pre{background:var(--sl);padding:14px 16px;margin:0;line-height:1.5;border:1px solid var(--line)}
+.cp{font:600 14px Manrope,sans-serif;min-height:44px;padding:0 16px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer;margin-bottom:8px}
+.cp:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+@media(max-width:860px){.two{grid-template-columns:1fr}}
+</style>
+<section class="band" id="state" style="background:var(--sl)">
+<div class="wrap">
+<h2>One state object, and routing that's mostly plain code</h2>
+<div class="two">
+<div>
+<p>Only the agents call the LLM. Routing between them is a plain Python function, so the four-question limit is guaranteed by code rather than left to the model.</p>
+<button class="cp" data-t="code1" type="button">Copy state + routing</button>
+<pre id="code1"><code>class Slot(BaseModel):
+    name: str; value: str | None = None; required: bool = True
+
+class SupportState(TypedDict):
+    messages: Annotated[list, add_messages]   # short-term memory
+    customer_id: str
+    device: dict          # model, serial, macOS (from MCP)
+    intent: str           # e.g. "thermal.overheating"
+    intent_confidence: float
+    entities: dict
+    hardware_suspected: bool
+    severity: str         # low | high | critical
+    dispatch_order: dict | None
+    slots: list[Slot]     # from ontology slot schema
+    probe_count: int      # hard cap 4
+    retrieved: list[dict] # KB + past cases, with ids
+    plan: dict | None     # steps + citations
+    guard_flags: list[str]
+    resolved: bool | None
+
+def route_after_dm(s: SupportState) -> str:
+    if s["severity"] == "critical":
+        return "dispatch"         # swollen battery etc: no probing
+    missing = [x for x in s["slots"] if x.required and not x.value]
+    if missing and s["probe_count"] &lt; 4 and s["intent_confidence"] &lt; 0.85:
+        return "ask_probe"        # back to the customer
+    return "dispatch" if s["hardware_suspected"] else "planner"
+
+def route_after_planner(s: SupportState) -> str:
+    # diagnostics found a failed part, or customer said "didn't work"
+    return "dispatch" if s["hardware_suspected"] or s["resolved"] is False \
+        else "output_guard"</code></pre>
+</div>
+<div>
+<p>The graph has seven nodes wired in a straight line, with three conditional edges. Dispatch is reachable from the Dialog Manager (hardware first) and the Planner (fix failed).</p>
+<button class="cp" data-t="code2" type="button">Copy graph wiring</button>
+<pre id="code2"><code>g = StateGraph(SupportState)
+g.add_node("input_guard", input_guard)
+g.add_node("conversational", conversational_agent)
+g.add_node("dialog_manager", dialog_manager_agent)
+g.add_node("planner", planner_agent)          # RAG + MCP tools
+g.add_node("output_guard", output_guard)
+g.add_node("dispatch", dispatch_agent)        # work order via MCP
+g.add_node("ask_probe", ask_probe)            # interrupt()
+
+g.add_edge(START, "input_guard")
+g.add_conditional_edges("input_guard", blocked_or_ok,
+    {"blocked": "output_guard", "ok": "conversational"})
+g.add_edge("conversational", "dialog_manager")
+g.add_conditional_edges("dialog_manager", route_after_dm)
+g.add_conditional_edges("planner", route_after_planner)
+g.add_edge("dispatch", "output_guard")
+g.add_edge("output_guard", END)
+
+app = g.compile(checkpointer=SqliteSaver(conn),  # survives restarts
+                store=long_term_store)            # cross-chat memory</code></pre>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band" id="stack">
+<div class="wrap two">
+<div>
+<h2>Tech stack: mostly what you already run</h2>
+<div class="scroll"><table class="stack"><thead><tr><th>Layer</th><th>Choice</th><th>Why</th></tr></thead><tbody id="stk"></tbody></table></div>
+</div>
+<div>
+<h2>Repo layout</h2>
+<p class="lead">Files marked <b>reuse</b> already exist in your KIRAN project.</p>
+<pre><code id="repo"></code></pre>
+</div>
+</div>
+</section>
+
+<style>
+.plan{display:grid;gap:0;border-top:2px solid var(--ink)}
+.ph{display:grid;grid-template-columns:7em minmax(0,1fr) minmax(0,1.3fr);gap:16px;padding:12px 0;border-bottom:1px solid var(--line);align-items:start}
+.ph .d{font-weight:800;white-space:nowrap}
+.bar{height:10px;background:var(--line);position:relative;margin-top:6px}
+.bar i{position:absolute;top:0;bottom:0;background:var(--ink)}
+.ph.demo .bar i{background:#c89b00}
+.ph ul{margin:0;padding-left:18px;font-size:14px}
+@media(max-width:640px){.ph{grid-template-columns:5em minmax(0,1fr)}.ph ul{grid-column:1/-1}}
+.risks{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:26px}
+</style>
+<section class="band" id="plan" style="background:var(--sl)">
+<div class="wrap">
+<h2>15-day plan: a working chat by day 9, so the last week goes on quality</h2>
+<div class="plan" id="planrows"></div>
+<div class="risks">
+<div class="card" style="background:var(--bg)"><h3>Out of MVP scope</h3><p style="font-size:14px;margin:0">Real Apple systems (MCP tools are mocked against SQLite), login, voice, multiple languages, production deployment. The MCP interface stays the same, so real backends can replace the mocks later.</p></div>
+<div class="card" style="background:var(--bg)"><h3>Biggest risk: data</h3><p style="font-size:14px;margin:0">There's no real ticket history to start from. Generate about 40 KB articles and 200 resolved cases with an LLM, review a sample by hand, and say clearly in the demo that the data is synthetic.</p></div>
+<div class="card" style="background:var(--bg)"><h3>Supply and demand framing</h3><p style="font-size:14px;margin:0">Demand is incoming issues; supply is self-serve fixes, spare parts and technician slots. Software issues are resolved in chat, and only real hardware faults use up parts and technician time. The Dispatch agent matches each fault to stock and slots near the customer. Show two numbers: deflection rate (chats closed without dispatch) and dispatch accuracy (dispatched cases that really needed a part).</p></div>
+</div>
+</div>
+</section>
+
+<script>
+{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* architecture boxes */
+const B=[
+ [20,250,140,80,'Customer',['Streamlit chat'],'c'],
+ [200,250,130,80,'Input guardrails',['PII mask · injection','off-topic'],'c'],
+ [360,250,160,80,'Conversational agent',['intent · entities','sentiment'],'a'],
+ [550,250,160,80,'Dialog manager',['slot filling','probe budget 4'],'a'],
+ [740,250,160,80,'Planner agent',['RAG + MCP tools','step-by-step fix'],'a'],
+ [930,250,130,80,'Output guardrails',['grounded? safe?','policy check'],'c'],
+ [740,122,160,72,'Dispatch agent',['warranty · part · slot'],'a'],
+ [700,46,240,44,'Dispatch team (human)',[],'h'],
+ [185,488,150,92,'Context builder',['prompt + state slice','token budget'],'s'],
+ [355,488,170,92,'Memory',['short: checkpointer','long: SQLite store'],'s'],
+ [545,488,170,92,'Ontology store',['issues · symptoms','slot schemas'],'s'],
+ [735,488,145,92,'Hybrid RAG',['Qdrant BM25 + dense','RRF → rerank'],'s'],
+ [900,488,180,92,'MCP tool server',['device · warranty · diag','parts · slots · dispatch'],'s'],
+ [20,488,140,92,'Evals (offline)',['golden set','LLM judge'],'sd']
+];
+document.getElementById('boxes').innerHTML=B.map(([x,y,w,h,t,sub,k])=>{
+ const fill=k[0]==='a'?'#ffd84a':k[0]==='h'?'#c4321f':'var(--bg)';
+ const ink=k[0]==='a'?'#101418':k[0]==='h'?'#ffffff':'currentColor';
+ const dash=k.endsWith('d')?' stroke-dasharray="5 4"':'';
+ const cy=y+h/2-(sub.length*8)+(sub.length?0:5);
+ return `<g style="color:var(--ink)"><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" stroke="currentColor" stroke-width="1.6"${dash}/>
+ <text x="${x+w/2}" y="${cy}" text-anchor="middle" font-size="13" font-weight="800" fill="${ink}">${esc(t)}</text>
+ ${sub.map((s,i)=>`<text x="${x+w/2}" y="${cy+18+i*15}" text-anchor="middle" font-size="11" fill="${ink}">${esc(s)}</text>`).join('')}</g>`;
+}).join('');
+
+/* agent cards */
+const A=[
+ ['Conversational agent','LLM · 1 call',1,'Understands each message: classifies intent against the ontology, pulls out entities (model, macOS version, error text, when it happens), and detects sentiment. It also flags hardware_suspected and severity when it sees cues like a spill, a drop, a cracked screen, a swollen battery or "no power at all".','Latest message + summary + device profile','{intent, confidence, entities, sentiment, hardware_suspected, severity}'],
+ ['Dialog manager agent','LLM + rules',1,'Fills the slot schema for the detected intent. It picks the most useful missing slot and phrases one natural question (or combines two). It stops at 4 probes or when confidence ≥ 0.85. For hardware cases it switches to the dispatch schema (serial, damage, pincode, preferred slot), then routes to Dispatch instead of the Planner.','Intent, slots, probe_count, past answers','next probe question, or route: planner | dispatch'],
+ ['Planner agent','LLM + tools',1,'Builds the fix. It runs hybrid search over KB articles and past resolved cases (filtered by category and model), calls MCP tools for device, warranty and diagnostics, then writes ordered steps from safe to advanced, each with a citation.','Filled slots, device, retrieved passages','{steps[], citations[], risk, confidence}'],
+ ['Dispatch agent','LLM + tools',1,'Handles hardware failures and fixes that didn\'t work. Through MCP it checks warranty, runs remote diagnostics to confirm the faulty part, checks part stock near the customer, picks a service mode (onsite, carry-in or mail-in) and technician slot, then creates a work order in the dispatch team\'s queue with a case summary so the customer doesn\'t repeat themselves.','Full state, device, diagnostics','{work_order_id, part, service_mode, slot, priority, summary}']
+];
+document.getElementById('agcards').innerHTML=A.map(([n,t,c,d,i,o])=>`<article class="card${c?' core':''}"><h3>${esc(n)}<small>${esc(t)}</small></h3><p style="font-size:14px;margin:0 0 4px">${esc(d)}</p><dl><dt>Reads</dt><dd>${esc(i)}</dd><dt>Returns</dt><dd><code>${esc(o)}</code></dd></dl></article>`).join('');
+
+/* walkthrough */
+const W=[
+ ['Customer','My laptop is overheating',0,'input_guard: ok · no PII\nintent = thermal.overheating (0.71)\nentities = {}\nslots missing: when, model, fan, recent_change'],
+ ['Assistant','Sorry about that. Does it get hot mostly when it\'s idle, or when you\'re running heavy apps like video calls or games? And which MacBook model is it?',1,'dialog_manager → ask_probe\nprobe_count = 1 (combined 2 slots)'],
+ ['Customer','MacBook Air M2, gets hot even when idle since last week',0,'slots: model=MacBook Air M2, when=idle,\nonset=1 week · confidence 0.78\nMCP get_device_info → macOS 15.1'],
+ ['Assistant','Thanks. Did anything change about a week ago, like a macOS update or a new app installed?',1,'probe_count = 2 · slot: recent_change'],
+ ['Customer','yes I updated macOS',0,'confidence 0.91 → route: planner'],
+ ['Assistant','This is common right after an update while Spotlight re-indexes. Try these in order: 1) Open Activity Monitor → CPU and check for mds_stores or a runaway app. 2) Leave it plugged in for 1–2 hours so indexing can finish. 3) Shut down fully, wait 30 seconds, then start up again. Did that help?',1,'hybrid search: 3 KB + 2 past cases\n(case #C-0142 success 82%)\noutput_guard: grounded ✓ safe ✓\nawaiting feedback'],
+];
+const W2=[
+ ['Customer','I spilled coffee on my MacBook Pro yesterday and now it won\'t turn on',0,'intent = power.no_power (0.88)\nhardware_suspected = true (liquid)\nseverity = high → dispatch slot schema'],
+ ['Assistant','Sorry to hear that. Please keep it unplugged and don\'t try to charge it, as that can cause more damage. Could you share the serial number (on the bottom of the case) so I can check your coverage?',1,'output_guard: safety note added\ndialog_manager → ask_probe · probe_count = 1'],
+ ['Customer','C02XK1ABMD6T',0,'input_guard: serial masked in logs\nMCP check_warranty → AppleCare+ active\n(accidental damage covered, service fee applies)'],
+ ['Assistant','Good news, your AppleCare+ covers accidental damage. What\'s your pincode, and would you prefer a technician visit or dropping it at a service centre?',1,'probe_count = 2 · slots: pincode, service_mode'],
+ ['Customer','560034, technician visit please',0,'route: dispatch\nMCP check_parts_inventory(logic board, keyboard; 560034) → in stock\nMCP get_technician_slots → Tue 10:00–12:00'],
+ ['Assistant','Done. I\'ve booked a technician for Tuesday between 10:00 and 12:00. Your work order is WO-48213, and our dispatch team will call to confirm. Until then, keep the laptop unplugged and lid open.',1,'MCP create_dispatch_order → WO-48213\npriority P2 · queue: Bengaluru South\noutput_guard: no repair-cost promise ✓']
+];
+const turns=w=>w.map(([who,m,b,s])=>`<div class="turn${b?' bot':''}"><div class="msg"><b>${esc(who)}</b>${esc(m)}</div><div class="st">${esc(s).replace(/\n/g,'<br>')}</div></div>`).join('');
+document.getElementById('chat').insertAdjacentHTML('beforeend',turns(W));
+document.getElementById('chat2').insertAdjacentHTML('beforeend',turns(W2));
+
+/* ontology */
+const N={
+ cust:[110,50,'Customer','id · pincode','s'],dev:[360,50,'Device','model · serial · macOS','s'],war:[610,50,'Warranty','AppleCare status','s'],part:[860,50,'Spare part','stock by region','s'],
+ conv:[110,165,'Conversation','turns · sentiment','y'],iss:[360,165,'Issue category','thermal · wifi · …','y'],comp:[610,165,'Component','battery · fan · Wi-Fi','s'],fb:[860,165,'Feedback','fixed? rating','w'],
+ slot:[110,280,'Slot','name · value','y'],sym:[360,280,'Symptom','"hot when idle"','y'],res:[610,280,'Resolution','confidence · risk','w'],step:[860,280,'Step','order · risk level','w'],
+ probe:[110,395,'Probe question','priority weight','y'],escn:[360,395,'Dispatch order','part · technician · slot','w'],kb:[610,395,'KB article','source text','w'],case:[860,395,'Resolved case','success rate','w']
+};
+const E=[['cust','dev','owns'],['dev','war','covered by'],['conv','dev','about'],['conv','iss','classified as'],['iss','comp','affects'],['iss','sym','manifests as'],['sym','slot','described by'],['probe','slot','fills'],['iss','res','resolved by'],['res','step','has'],['res','kb','cites'],['res','case','learned from'],['res','escn','falls back to'],['fb','res','rates'],['sym','escn','hardware → triggers'],['comp','part','replaced by']];
+const NW=170,NH=48;
+const clip=(a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1];const t=Math.min(Math.abs(dx)>0?(NW/2)/Math.abs(dx):1e9,Math.abs(dy)>0?(NH/2)/Math.abs(dy):1e9);return [a[0]+dx*t,a[1]+dy*t]};
+let o=`<defs><marker id="oa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs><g style="color:var(--ink)">`;
+o+=E.map(([f,t,l])=>{const a=N[f],b=N[t];const p=clip(a,b),q=clip(b,a);const mx=(p[0]+q[0])/2,my=(p[1]+q[1])/2;
+ return `<line x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}" stroke="currentColor" stroke-width="1.4" marker-end="url(#oa)"/><text x="${mx}" y="${my+4}" text-anchor="middle" font-size="11.5" font-weight="600" fill="currentColor" style="paint-order:stroke;stroke:var(--bg);stroke-width:5px">${esc(l)}</text>`}).join('');
+o+=Object.values(N).map(([x,y,t,s,k])=>{const f=k==='y'?'#ffd84a':k==='s'?'var(--sl)':'var(--bg)';const ink=k==='y'?'#101418':'currentColor';
+ return `<rect x="${x-NW/2}" y="${y-NH/2}" width="${NW}" height="${NH}" fill="${f}" stroke="currentColor" stroke-width="1.5"/><text x="${x}" y="${y-3}" text-anchor="middle" font-size="13" font-weight="800" fill="${ink}">${esc(t)}</text><text x="${x}" y="${y+13}" text-anchor="middle" font-size="11" fill="${ink}">${esc(s)}</text>`}).join('');
+document.getElementById('ontosvg').innerHTML=o+'</g>';
+
+/* taxonomy */
+const T=[
+ ['Thermal','overheating, loud fan, hot near hinge','when (idle / load / charging) · model · fan noise · recent change · surface used on','Fan, logic board'],
+ ['Wi-Fi & network','Wi-Fi won\'t turn on, keeps dropping, no networks','toggle state (greyed out / on) · error text · other devices OK? · recent update','Wi-Fi module'],
+ ['Power & battery','won\'t charge, drains fast, won\'t turn on','charger type · light on MagSafe · battery health % · when started','Battery, charger'],
+ ['Display','flicker, lines, black screen','external monitor works? · after drop or liquid? · brightness · when','Display'],
+ ['Performance & software','slow, apps crash, update fails','which app · error text · free storage · macOS version','Storage, OS'],
+ ['Input devices','keys stuck, trackpad unresponsive','which keys / gestures · liquid spill? · external keyboard works?','Keyboard, trackpad'],
+ ['Hardware failure → dispatch','liquid spill, drop, cracked screen, swollen battery, burning smell, no power after basic checks, diagnostics fail','serial (warranty) · damage type · pincode · service mode (onsite / carry-in / mail-in) · preferred slot','Any part, routed to Dispatch']
+];
+document.getElementById('tax').innerHTML=T.map(r=>`<tr>${r.map((c,i)=>`<td>${i?esc(c):'<b>'+esc(c)+'</b>'}</td>`).join('')}</tr>`).join('');
+
+/* concepts */
+const C=[
+ ['Memory','Short-term: LangGraph checkpointer per chat thread (messages, slots, probe count). Long-term: LangGraph Store keyed by customer: device profile, past issues ("you had a battery issue in March"). Case memory: confirmed fixes written back to Qdrant.','LangGraph SqliteSaver + Store','Returning customer gets greeted with their device; trace shows memory hits'],
+ ['MCP','One FastMCP server, apple_support_mcp, exposing get_device_info, check_warranty, run_diagnostics, search_kb, and for dispatch check_parts_inventory, get_technician_slots, create_dispatch_order (all mocked on SQLite). Agents load the tools through langchain-mcp-adapters.','fastmcp, langchain-mcp-adapters','Tool calls listed live in the trace panel'],
+ ['Context engineering','Each agent gets only its slice of state: the Conversational agent sees the last message and a summary, the Planner sees slots and top-k passages. Messages older than about 6 turns are summarised. Prompts are versioned in prompts.py.','Custom context_builder.py','Token count per agent call in the trace'],
+ ['Retrieval (RAG)','Two Qdrant collections: kb_articles and resolved_cases. BM25 sparse + bge-small dense, fused with RRF (k=60), cross-encoder rerank to top 3, filtered by issue category and device model.','Qdrant, fastembed (reuse retrieval.py)','Retrieved passages with scores and citations'],
+ ['Guardrails','Input: PII masking (serials, email, phone), prompt-injection and off-topic classifier. Output: grounding check (every step must cite a passage), safety rules (never tell users to open the case or battery; for a swollen battery, burning smell or liquid, tell them to stop using it and unplug before anything else), no promises about repair cost, warranty or refunds. Hard caps: 4 probes, 10 tool calls.','Regex + small LLM classifier (e.g. Llama Guard), Pydantic','Red-team tab: blocked prompts and why'],
+ ['Evals','Golden set of about 50 scripted conversations (reuse golden_dataset.py). Metrics: intent accuracy, hardware-routing precision and recall (software issues must not be dispatched, hardware faults must not get software tips), slot-fill F1, probe count ≤ 4, Recall@3 and MRR for retrieval, faithfulness and helpfulness by LLM judge, guardrail block rate, latency, deflection rate.','evals.py + LLM-as-judge (optional Langfuse)','Evals page: scores per prompt version']
+];
+document.getElementById('conc').innerHTML=C.map(r=>`<tr>${r.map((c,i)=>`<td>${i?esc(c):'<b>'+esc(c)+'</b>'}</td>`).join('')}</tr>`).join('');
+
+/* stack */
+const S=[
+ ['Frontend','Streamlit','chat page, trace side panel, evals page'],
+ ['Orchestration','LangGraph','state, routing, interrupts, checkpoints'],
+ ['LLM','Groq · gpt-oss-120b','already in agent.py, fast enough for live demo'],
+ ['Vector DB','Qdrant (local)','native hybrid + RRF, already in retrieval.py'],
+ ['Embeddings','fastembed bge-small + BM25','runs on CPU, no extra API'],
+ ['Reranker','ms-marco-MiniLM cross-encoder','already in retrieval.py'],
+ ['Tools','FastMCP server','mocks today, real APIs later'],
+ ['Data','SQLite','customers, devices, tickets, long-term memory'],
+ ['Tracing','Langfuse or LangSmith (optional)','nice-to-have for the demo']
+];
+document.getElementById('stk').innerHTML=S.map(r=>`<tr>${r.map((c,i)=>`<td>${i?esc(c):'<b>'+esc(c)+'</b>'}</td>`).join('')}</tr>`).join('');
+
+document.getElementById('repo').textContent=`laptop-support/
+├─ app.py              Streamlit chat + trace   (reuse, extend)
+├─ pages/evals.py      Evals dashboard
+├─ pages/dispatch.py   Dispatch team work-order queue
+├─ graph.py            LangGraph wiring + routing
+├─ state.py            SupportState, Slot
+├─ ontology.py         taxonomy + slot schemas
+├─ agents/
+│  ├─ conversational.py
+│  ├─ dialog_manager.py
+│  ├─ planner.py
+│  └─ dispatch.py
+├─ guardrails.py       input / output checks
+├─ context_builder.py  per-agent prompt slices
+├─ memory.py           checkpointer + store
+├─ retrieval.py        hybrid search            (reuse)
+├─ mcp_server.py       FastMCP tools
+├─ database.py         SQLite: devices, parts,  (reuse, extend)
+│                      technicians, work orders
+├─ prompts.py          versioned prompts        (reuse)
+├─ evals.py            metrics + LLM judge      (reuse)
+├─ golden_dataset.py   ~50 test chats           (reuse)
+└─ data/  kb/*.md · resolved_cases.jsonl`;
+
+/* plan */
+const P=[
+ [1,2,'Day 1–2','Foundations',['Ontology + 6-category taxonomy + slot schemas, incl. the dispatch schema','Generate synthetic KB (≈40), resolved cases (≈200), devices, parts stock and technician slots','Golden set skeleton: 50 chats with expected intent/slots']],
+ [3,4,'Day 3–4','Retrieval + MCP',['Two Qdrant collections, metadata filters','Extend retrieval.py, measure Recall@3','FastMCP server with 7 mocked tools, incl. parts, slots and dispatch order']],
+ [5,7,'Day 5–7','Agents + graph',['Conversational, Dialog Manager, Planner with Pydantic outputs','LangGraph wiring, probe cap, interrupt for questions','End-to-end chat working in the terminal']],
+ [8,9,'Day 8–9','Memory + guardrails',['SqliteSaver + long-term store, summarisation','Input/output guardrails incl. hardware safety rules, red-team prompts','Dispatch agent + hardware routing']],
+ [10,11,'Day 10–11','Streamlit UI',['Chat page with trace side panel','Dispatch queue page for the human team','Customer picker to show long-term memory','Feedback buttons → write resolved case']],
+ [12,13,'Day 12–13','Evals + tuning',['Run golden set, evals page, compare prompt v1 vs v2','Fix the worst intents and retrieval misses']],
+ [14,15,'Day 14–15','Demo ready',['Three rehearsed demo scripts (overheating, Wi-Fi, coffee spill → dispatch)','Freeze, dry-run with the team, backup recording']]
+];
+document.getElementById('planrows').innerHTML=P.map(([a,b,d,t,u],i)=>`<div class="ph${i===6?' demo':''}"><div class="d">${esc(d)}</div><div><b>${esc(t)}</b><div class="bar"><i style="left:${(a-1)/15*100}%;width:${(b-a+1)/15*100}%"></i></div></div><ul>${u.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`).join('');
+
+/* copy */
+document.querySelectorAll('.cp').forEach(btn=>btn.addEventListener('click',async()=>{const t=document.getElementById(btn.dataset.t).textContent;try{await navigator.clipboard.writeText(t);btn.textContent='Copied'}catch(e){btn.textContent='Select and copy manually'}setTimeout(()=>{btn.textContent=btn.dataset.t==='code1'?'Copy state + routing':'Copy graph wiring'},1800)}));
+}
+</script>
+</body>
+</html>

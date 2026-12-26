@@ -1,0 +1,183 @@
+from langchain_core.messages import AIMessage, HumanMessage
+
+from agents.dialog_manager import run_dialog_manager
+from graph import build_graph
+from langgraph.checkpoint.memory import InMemorySaver
+
+
+def test_graph_preserves_state():
+    graph = build_graph()
+
+    result = graph.invoke({
+        "category": "thermal",
+        "intent_confidence": 0.90,
+        "hardware_suspected": False,
+        "probe_count": 2,
+    })
+
+    assert result["category"] == "thermal"
+    assert result["probe_count"] == 2
+
+
+def test_dialog_manager_node():
+    state = {
+        "category": "wifi_network",
+        "intent": "wifi_network.intermittent_connection",
+        "intent_confidence": 0.5,
+        "hardware_suspected": False,
+        "probe_count": 0,
+        "messages": [
+            HumanMessage(content="My laptop keeps losing Wi-Fi.")
+        ],
+    }
+
+    result = run_dialog_manager(state)
+
+    assert result["slots"]
+    assert result["next_question"] is not None
+    assert result["pending_slots"]
+
+
+def test_graph_asks_probe():
+    graph = build_graph()
+
+    result = graph.invoke({
+        "category": "wifi_network",
+        "intent": "wifi_network.intermittent_connection",
+        "intent_confidence": 0.5,
+        "hardware_suspected": False,
+        "probe_count": 0,
+        "messages": [
+            HumanMessage(content="My laptop keeps losing Wi-Fi.")
+        ],
+    })
+
+    assert result["category"] == "wifi_network"
+    assert result["slots"]
+    assert result["pending_slots"]
+    assert result["probe_count"] == 1
+    assert result["next_question"] is None
+
+    assert len(result["messages"]) == 2
+    assert isinstance(result["messages"][0], HumanMessage)
+    assert isinstance(result["messages"][1], AIMessage)
+
+def test_graph_remembers_conversation():
+    memory = InMemorySaver()
+    graph = build_graph(checkpointer=memory)
+
+    config = {
+        "configurable": {
+            "thread_id": "customer-001"
+        }
+    }
+
+    graph.invoke(
+        {
+            "category": "thermal",
+            "severity": "critical",
+            "probe_count": 0,
+            "messages": [
+                HumanMessage(content="My laptop is overheating.")
+            ],
+        },
+        config=config,
+    )
+
+    result = graph.invoke(
+        {
+            "messages": [
+                HumanMessage(content="The laptop is Dell.")
+            ],
+        },
+        config=config,
+    )
+
+    assert result["category"] == "thermal"
+    assert result["probe_count"] == 0
+    assert len(result["messages"]) == 2
+    assert result["messages"][0].content == "My laptop is overheating."
+    assert result["messages"][1].content == "The laptop is Dell."
+
+
+def test_graph_keeps_threads_separate():
+    graph = build_graph(checkpointer=InMemorySaver())
+
+    config_1 = {"configurable": {"thread_id": "thread-001"}}
+    config_2 = {"configurable": {"thread_id": "thread-002"}}
+
+    graph.invoke(
+        {"category": "thermal", "severity": "critical"},
+        config=config_1,
+    )
+
+    graph.invoke(
+        {"category": "wifi_network", "severity": "critical"},
+        config=config_2,
+    )
+
+    state_1 = graph.get_state(config_1).values
+    state_2 = graph.get_state(config_2).values
+
+    assert state_1["category"] == "thermal"
+    assert state_2["category"] == "wifi_network"
+
+def test_graph_processes_customer_reply():
+    graph = build_graph(checkpointer=InMemorySaver())
+
+    config = {
+        "configurable": {"thread_id": "wifi-case-001"}
+    }
+
+    first = graph.invoke(
+        {
+            "category": "wifi_network",
+            "intent": "wifi_network.intermittent_connection",
+            "intent_confidence": 0.5,
+            "hardware_suspected": False,
+            "probe_count": 0,
+            "messages": [
+                HumanMessage(content="My laptop keeps losing Wi-Fi.")
+            ],
+        },
+        config=config,
+    )
+
+    pending = set(first["pending_slots"])
+
+    assert pending
+    assert first["probe_count"] == 1
+
+    second = graph.invoke(
+        {
+            "messages": [
+                HumanMessage(content="Only on my home Wi-Fi.")
+            ]
+        },
+        config=config,
+    )
+
+    assert second["category"] == "wifi_network"
+
+    assert any(
+        slot.name in pending and slot.filled
+        for slot in second["slots"]
+    )
+
+def test_graph_stops_probing_at_limit():
+    graph = build_graph()
+
+    result = graph.invoke({
+        "category": "wifi_network",
+        "intent": "wifi_network.intermittent_connection",
+        "intent_confidence": 0.5,
+        "hardware_suspected": False,
+        "probe_count": 4,
+        "messages": [
+            HumanMessage(content="My Wi-Fi keeps disconnecting.")
+        ],
+    })
+
+    assert result["probe_count"] == 4
+    assert result["next_question"] is None
+    assert len(result["messages"]) == 1
