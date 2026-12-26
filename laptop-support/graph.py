@@ -57,6 +57,30 @@ def make_classify_node(chain):
 
     return classify_node
 
+#connect a fake Planner node and test the software route, as outlined in the previous step.
+def fake_planner(state: SupportState) -> dict:
+    """Return a sample troubleshooting plan for graph testing."""
+    return {
+        "plan": {
+            "steps": ["Check the Wi-Fi connection."],
+            "status": "prepared",
+        }
+    }
+
+def fake_dispatch(state: SupportState) -> dict:
+    """Return a simulated dispatch result."""
+    return {
+        "dispatch_order": {
+            "status": "prepared",
+            "issue_category": state.get("category"),
+        }
+    }
+
+def route_after_planner(state: SupportState):
+    if state.get("resolved") is False:
+        return "dispatch"
+
+    return "end"
 
 def build_graph(checkpointer=None, classification_chain=None):
     """Build and compile the support workflow."""
@@ -79,6 +103,13 @@ def build_graph(checkpointer=None, classification_chain=None):
         ask_probe,
     )
 
+    builder.add_node(
+        "planner",
+        fake_planner,
+    )
+
+    builder.add_node("dispatch", fake_dispatch)
+
     # 2. Choose the entry route
     builder.add_conditional_edges(
         START,
@@ -89,6 +120,8 @@ def build_graph(checkpointer=None, classification_chain=None):
         },
     )
 
+    
+
     # 3. Connect classification to Dialog Manager
     builder.add_edge(
         "classify",
@@ -97,14 +130,13 @@ def build_graph(checkpointer=None, classification_chain=None):
 
     # 4. Choose the route after Dialog Manager
     builder.add_conditional_edges(
-        "dialog_manager",
-        route_after_dm,
-        {
-            "ask_probe": "ask_probe",
-            "planner": END,
-            "dispatch": END,
-        },
-    )
+    "dialog_manager",
+    route_after_dm,
+    {
+        "ask_probe": "ask_probe",
+        "planner": "planner",
+        "dispatch": "dispatch",
+    }, )
 
     # 5. End the turn after asking a question
     builder.add_edge(
@@ -112,5 +144,10 @@ def build_graph(checkpointer=None, classification_chain=None):
         END,
     )
 
+    builder.add_edge("planner", END)
+    builder.add_edge("dispatch", END)
+
     # 6. Compile with optional checkpointing
     return builder.compile(checkpointer=checkpointer)
+
+

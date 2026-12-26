@@ -289,3 +289,44 @@ def test_follow_up_skips_classification():
     assert result["category"] == "wifi_network"
     assert len(calls) == 1
     assert calls[0] == "My Wi-Fi keeps disconnecting."
+
+
+def test_graph_routes_to_planner():
+    graph = build_graph()
+
+    result = graph.invoke({
+        "category": "wifi_network",
+        "intent": "wifi_network.intermittent_connection",
+        "intent_confidence": 0.9,
+        "hardware_suspected": False,
+        "probe_count": 0,
+        "messages": [
+            HumanMessage(content="My Wi-Fi disconnects.")
+        ],
+    })
+
+    assert result["category"] == "wifi_network"
+    assert result["plan"]["status"] == "prepared"
+    assert result["plan"]["steps"]
+    assert result["probe_count"] == 0
+
+
+def test_graph_routes_to_dispatch():
+    graph = build_graph()
+
+    result = graph.invoke({
+        "category": "power_battery",
+        "intent": "power_battery.battery_swelling",
+        "intent_confidence": 0.95,
+        "hardware_suspected": True,
+        "severity": "critical",
+        "probe_count": 0,
+        "messages": [
+            HumanMessage(content="My laptop battery is swollen.")
+        ],
+    })
+
+    assert result["dispatch_order"]["status"] == "prepared"
+    assert result["dispatch_order"]["issue_category"] == "power_battery"
+    assert result["probe_count"] == 0
+    assert not result.get("plan")
