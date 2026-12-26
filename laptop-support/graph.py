@@ -53,18 +53,20 @@ def make_classify_node(chain):
             "intent_confidence": result.confidence,
             "entities": result.entities.model_dump(exclude_none=True),
             "hardware_suspected": result.hardware_suspected,
+            "trace": ["classify"],
         }
 
     return classify_node
 
 #connect a fake Planner node and test the software route, as outlined in the previous step.
 def fake_planner(state: SupportState) -> dict:
-    """Return a sample troubleshooting plan for graph testing."""
+    """Return a sample troubleshooting plan."""
     return {
         "plan": {
             "steps": ["Check the Wi-Fi connection."],
             "status": "prepared",
-        }
+        },
+        "trace": ["planner"],
     }
 
 def fake_dispatch(state: SupportState) -> dict:
@@ -73,7 +75,8 @@ def fake_dispatch(state: SupportState) -> dict:
         "dispatch_order": {
             "status": "prepared",
             "issue_category": state.get("category"),
-        }
+        },
+        "trace": ["dispatch"],
     }
 
 def route_after_planner(state: SupportState):
@@ -93,15 +96,32 @@ def build_graph(checkpointer=None, classification_chain=None):
         make_classify_node(classification_chain),
     )
 
-    builder.add_node(
-        "dialog_manager",
-        make_dialog_manager_agent(),
-    )
+    dialog_manager = make_dialog_manager_agent()
+
+
+    def traced_dialog_manager(state: SupportState) -> dict:
+        update = dialog_manager(state)
+
+        return {
+            **update,
+            "trace": ["dialog_manager"],
+        }
 
     builder.add_node(
-        "ask_probe",
-        ask_probe,
+    "dialog_manager",
+    traced_dialog_manager,
     )
+    
+    def traced_ask_probe(state: SupportState) -> dict:
+        update = ask_probe(state)
+
+        return {
+            **update,
+            "trace": ["ask_probe"],
+        }
+
+
+    builder.add_node("ask_probe", traced_ask_probe)
 
     builder.add_node(
         "planner",
@@ -152,7 +172,7 @@ def build_graph(checkpointer=None, classification_chain=None):
         "end": END,
     },
     )
-    
+
     builder.add_edge("dispatch", END)
 
     # 6. Compile with optional checkpointing

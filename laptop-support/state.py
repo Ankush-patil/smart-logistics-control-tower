@@ -9,7 +9,7 @@ from typing import Annotated, Any, Literal, TypedDict
 from langchain_core.messages import AnyMessage
 from langgraph.graph.message import add_messages
 from pydantic import BaseModel, Field, field_validator
-from operator import add
+from operator import add 
 
 UNKNOWN_SLOT_VALUE = "unknown"
 
@@ -66,4 +66,4 @@ class SupportState(TypedDict, total=False):
     guard_flags: list[str]
     resolved: bool | None
 
-    trace: Annotated[list[str], add]
+    trace: Annotated[list[str], add] 

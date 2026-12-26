@@ -57,10 +57,12 @@ def test_graph_asks_probe():
     assert result["pending_slots"]
     assert result["probe_count"] == 1
     assert result["next_question"] is None
+    assert result["trace"][-1] == "ask_probe"
 
     assert len(result["messages"]) == 2
     assert isinstance(result["messages"][0], HumanMessage)
     assert isinstance(result["messages"][1], AIMessage)
+    
 
 def test_graph_remembers_conversation():
     memory = InMemorySaver()
@@ -231,6 +233,7 @@ def test_graph_classifies_new_case():
             entities={"model": "Dell"},
             confidence=0.92,
             hardware_suspected=False,
+            
         )
 
     chain = RunnableLambda(fake_classification)
@@ -248,6 +251,9 @@ def test_graph_classifies_new_case():
     assert result["intent_confidence"] == 0.92
     assert result["entities"]["model"] == "Dell"
     assert result["slots"]
+    assert result["trace"][:2] == [
+    "classify",
+    "dialog_manager",]
 
 
 def test_follow_up_skips_classification():
@@ -349,6 +355,7 @@ def test_failed_fix_routes_to_dispatch():
     assert result["plan"]["status"] == "prepared"
     assert result["dispatch_order"]["status"] == "prepared"
     assert result["resolved"] is False
+    assert result["trace"][-2:] == ["planner", "dispatch"]
 
 def test_resolved_fix_skips_dispatch():
     graph = build_graph()
@@ -368,3 +375,49 @@ def test_resolved_fix_skips_dispatch():
     assert result["plan"]["status"] == "prepared"
     assert result["resolved"] is True
     assert result.get("dispatch_order") is None
+
+def test_planner_records_trace():
+    graph = build_graph()
+
+    result = graph.invoke({
+        "category": "wifi_network",
+        "intent": "wifi_network.intermittent_connection",
+        "intent_confidence": 0.9,
+        "hardware_suspected": False,
+        "probe_count": 0,
+        "messages": [
+            HumanMessage(content="My Wi-Fi disconnects.")
+        ],
+    })
+
+    assert "planner" in result["trace"]
+    assert result["plan"]["status"] == "prepared"
+
+def test_failed_fix_complete_trace():
+    def fake_classification(inputs):
+        return ClassificationResult(
+            category="wifi_network",
+            intent="wifi_network.intermittent_connection",
+            symptoms=["intermittent_wifi_disconnects"],
+            entities={"model": "Dell"},
+            confidence=0.9,
+            hardware_suspected=False,
+        )
+
+    graph = build_graph(
+        classification_chain=RunnableLambda(fake_classification),
+    )
+
+    result = graph.invoke({
+        "messages": [
+            HumanMessage(content="My Wi-Fi keeps disconnecting.")
+        ],
+        "resolved": False,
+    })
+
+    assert result["trace"] == [
+        "classify",
+        "dialog_manager",
+        "planner",
+        "dispatch",
+    ]
