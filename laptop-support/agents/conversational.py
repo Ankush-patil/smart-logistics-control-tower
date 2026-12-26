@@ -13,6 +13,10 @@ from prompts import CLASSIFICATION_SYSTEM_PROMPT
 GROQ_BASE_URL = "https://api.groq.com/openai/v1"
 GROQ_MODEL_NAME = "openai/gpt-oss-120b"
 
+from langchain_core.messages import HumanMessage
+
+
+from state import SupportState
 
 CLASSIFICATION_PROMPT = ChatPromptTemplate.from_messages(
     [
@@ -64,3 +68,4 @@ def classify_issue(
         raise ValueError("Customer message must not be empty.")
 
     return chain.invoke({"message": message})
+

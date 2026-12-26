@@ -181,3 +181,111 @@ def test_graph_stops_probing_at_limit():
     assert result["probe_count"] == 4
     assert result["next_question"] is None
     assert len(result["messages"]) == 1
+
+
+from langchain_core.messages import HumanMessage
+from langchain_core.runnables import RunnableLambda
+
+from graph import make_classify_node
+from ontology import ClassificationResult
+
+
+def test_classify_node():
+    def fake_classification(inputs):
+        assert inputs["message"] == "My laptop overheats."
+
+        return ClassificationResult(
+            category="thermal",
+            intent="thermal.overheating",
+            symptoms=["overheating_at_idle"],
+            entities={"model": "Dell"},
+            confidence=0.92,
+            hardware_suspected=False,
+        )
+
+    chain = RunnableLambda(fake_classification)
+    node = make_classify_node(chain)
+
+    state = {
+        "messages": [
+            HumanMessage(content="My laptop overheats.")
+        ]
+    }
+
+    update = node(state)
+
+    assert update["category"] == "thermal"
+    assert update["intent"] == "thermal.overheating"
+    assert update["intent_confidence"] == 0.92
+    assert update["entities"]["model"] == "Dell"
+    assert update["hardware_suspected"] is False
+
+def test_graph_classifies_new_case():
+    def fake_classification(inputs):
+        assert inputs["message"] == "My laptop overheats."
+
+        return ClassificationResult(
+            category="thermal",
+            intent="thermal.overheating",
+            symptoms=["overheating_at_idle"],
+            entities={"model": "Dell"},
+            confidence=0.92,
+            hardware_suspected=False,
+        )
+
+    chain = RunnableLambda(fake_classification)
+
+    graph = build_graph(classification_chain=chain)
+
+    result = graph.invoke({
+        "messages": [
+            HumanMessage(content="My laptop overheats.")
+        ],
+    })
+
+    assert result["category"] == "thermal"
+    assert result["intent"] == "thermal.overheating"
+    assert result["intent_confidence"] == 0.92
+    assert result["entities"]["model"] == "Dell"
+    assert result["slots"]
+
+
+def test_follow_up_skips_classification():
+    calls = []
+
+    def fake_classification(inputs):
+        calls.append(inputs["message"])
+
+        return ClassificationResult(
+            category="wifi_network",
+            intent="wifi_network.intermittent_connection",
+            symptoms=["intermittent_wifi_disconnects"],
+            entities={"model": "Dell"},
+            confidence=0.5,
+            hardware_suspected=False,
+        )
+
+    graph = build_graph(
+        checkpointer=InMemorySaver(),
+        classification_chain=RunnableLambda(fake_classification),
+    )
+
+    config = {"configurable": {"thread_id": "wifi-002"}}
+
+    graph.invoke(
+        {
+            "messages": [HumanMessage(content="My Wi-Fi keeps disconnecting.")]
+        },
+        config=config,
+    )
+
+    result = graph.invoke(
+        {
+            "messages": [HumanMessage(content="Only at home.")]
+        },
+        config=config,
+    )
+
+    assert result["category"] == "wifi_network"
+    assert len(calls) == 1
+    assert calls[0] == "My Wi-Fi keeps disconnecting."
