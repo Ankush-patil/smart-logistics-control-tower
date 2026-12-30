@@ -6,6 +6,7 @@ from agents.dialog_manager import (
     make_dialog_manager_agent,
     route_after_dm,
 )
+from agents.planner import make_planner_node
 from langchain_core.messages import HumanMessage
 from langgraph.graph import END, START, StateGraph
 from state import SupportState
@@ -13,13 +14,17 @@ from tool_budget import execute_budgeted_tool
 
 
 def route_entry(state: SupportState):
-    """Classify new cases or reuse an existing classification."""
+    if state.get("plan"):
+        if state.get("resolved") is False:
+            return "dispatch"
+
+        if state.get("resolved") is True:
+            return "close"
 
     if state.get("category"):
         return "dialog_manager"
 
     return "classify"
-
 
 def make_classify_node(chain):
     """Create a classification node using the supplied chain."""
@@ -99,7 +104,9 @@ def route_after_planner(state: SupportState):
     return "end"
 
 
-def build_graph(checkpointer=None, classification_chain=None):
+
+def build_graph(checkpointer=None, classification_chain=None ,  planner_search_fn=None,
+    planner_chain=None,):
     """Build and compile the support workflow."""
 
     builder = StateGraph(SupportState)
@@ -135,21 +142,26 @@ def build_graph(checkpointer=None, classification_chain=None):
 
     builder.add_node("ask_probe", traced_ask_probe)
 
-    builder.add_node(
-        "planner",
-        fake_planner,
-    )
+    if planner_search_fn is not None and planner_chain is not None:
+        builder.add_node(
+            "planner",
+            make_planner_node(planner_search_fn, planner_chain),
+        )
+    else:
+        builder.add_node("planner", fake_planner)
 
     builder.add_node("dispatch", fake_dispatch)
 
     # 2. Choose the entry route
     builder.add_conditional_edges(
-        START,
-        route_entry,
-        {
-            "classify": "classify",
-            "dialog_manager": "dialog_manager",
-        },
+    START,
+    route_entry,
+    {
+        "classify": "classify",
+        "dialog_manager": "dialog_manager",
+        "dispatch": "dispatch",
+        "close": END,
+    },
     )
 
     # 3. Connect classification to Dialog Manager

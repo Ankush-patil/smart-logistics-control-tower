@@ -179,3 +179,35 @@ def retrieve_budgeted_evidence(
         **update,
         "trace": ["planner:knowledge_search"],
     }
+
+def run_planner(state: SupportState, search_fn, chain) -> dict:
+    """Retrieve evidence and generate a validated troubleshooting plan."""
+
+    # 1. Retrieve supporting evidence
+    evidence = retrieve_required_evidence(state, search_fn)
+
+    # 2. Prepare prompt inputs
+    issue_query = build_search_query(state)
+    formatted = format_evidence(evidence)
+
+    # 3. Generate structured plan
+    plan = chain.invoke({
+        "issue_query": issue_query,
+        "evidence": formatted,
+    })
+
+    # 4. Validate citations
+    validate_citations(plan, evidence)
+
+    # 5. Return state update
+    return {
+        "retrieved": evidence,
+        "plan": plan.model_dump(),
+        "trace": ["planner"],
+    }
+
+def make_planner_node(search_fn, chain):
+    def planner_node(state: SupportState) -> dict:
+        return run_planner(state, search_fn, chain)
+
+    return planner_node

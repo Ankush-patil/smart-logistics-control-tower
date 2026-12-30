@@ -2,13 +2,16 @@ import pytest
 from agents.planner import (
     InsufficientEvidenceError,
     RetrievalError,
+    TroubleshootingStep,
     build_search_query,
     format_evidence,
     retrieve_evidence,
     retrieve_required_evidence,
+    run_planner,
     validate_citations,
     validate_planner_input,
 )
+from state import Slot
 
 
 def test_valid_planner_input():
@@ -47,7 +50,7 @@ def test_blank_category():
     with pytest.raises(ValueError, match="Planner requires a category"):
         validate_planner_input(state)
 
-from agents.planner import PlannerResult, TroubleshootingStep
+from agents.planner import PlannerResult
 from pydantic import ValidationError
 
 
@@ -77,7 +80,6 @@ def test_plan_requires_steps():
     with pytest.raises(ValidationError):
         PlannerResult(steps=[])
 
-from state import Slot
 
 
 def test_build_search_query():
@@ -367,3 +369,190 @@ def test_complete_planner_flow():
 
     assert update["tool_call_count"] == 1
     assert plan.steps[0].citation_ids == ["KB-001"]
+
+
+def fake_search(**kwargs):
+    return [
+        {
+            "id": "KB-001",
+            "title": "Thermal troubleshooting",
+            "text": "Check CPU usage.",
+        }
+    ]
+
+
+class FakePlannerChain:
+    def invoke(self, inputs):
+        return PlannerResult(
+            steps=[
+                TroubleshootingStep(
+                    instruction="Check CPU usage.",
+                    citation_ids=["KB-001"],
+                )
+            ]
+        )
+
+def test_run_planner_returns_valid_plan():
+    state = {
+        "category": "thermal",
+        "intent": "thermal.overheating",
+        "slots": [
+            Slot(name="thermal_context", value="idle")
+        ],
+    }
+
+    result = run_planner(
+        state,
+        fake_search,
+        FakePlannerChain(),
+    )
+
+    assert result["retrieved"][0]["id"] == "KB-001"
+    assert result["plan"]["steps"][0]["citation_ids"] == ["KB-001"]
+    assert result["trace"] == ["planner"]
+
+
+
+
+def test_validate_citations_rejects_unknown_id():
+    evidence = [
+        {"id": "KB-001"},
+    ]
+
+    plan = PlannerResult(
+        steps=[
+            TroubleshootingStep(
+                instruction="Check CPU usage.",
+                citation_ids=["KB-999"],
+            )
+        ]
+    )
+
+    with pytest.raises(ValueError, match="Unknown citation ID"):
+        validate_citations(plan, evidence)
+
+
+
+
+def test_run_planner_rejects_missing_evidence():
+    def empty_search(**kwargs):
+        return []
+
+    state = {
+        "category": "thermal",
+        "intent": "thermal.overheating",
+    }
+
+    with pytest.raises(InsufficientEvidenceError):
+        run_planner(state, empty_search, None)
+
+
+
+def test_run_planner_handles_retrieval_failure():
+    def failing_search(**kwargs):
+        raise ConnectionError("Qdrant unavailable")
+
+    state = {
+        "category": "thermal",
+        "intent": "thermal.overheating",
+    }
+
+    with pytest.raises(RetrievalError) as exc_info:
+        run_planner(state, failing_search, None)
+
+    assert isinstance(exc_info.value.__cause__, ConnectionError)
+
+def test_run_planner_rejects_invalid_citation():
+    def fake_search(**kwargs):
+        return [
+            {
+                "id": "KB-001",
+                "title": "Thermal troubleshooting",
+                "text": "Check CPU usage.",
+            }
+        ]
+
+    class FakeInvalidChain:
+        def invoke(self, inputs):
+            return PlannerResult(
+                steps=[
+                    TroubleshootingStep(
+                        instruction="Check CPU usage.",
+                        citation_ids=["KB-999"],
+                    )
+                ]
+            )
+
+    state = {
+        "category": "thermal",
+        "intent": "thermal.overheating",
+    }
+
+    with pytest.raises(ValueError, match="Unknown citation ID"):
+        run_planner(state, fake_search, FakeInvalidChain())
+
+
+from graph import route_entry
+
+
+@pytest.mark.parametrize(
+    "resolved, expected_route",
+    [
+        (True, "close"),
+        (False, "dispatch"),
+        (None, "dialog_manager"),
+    ],
+)
+def test_route_entry_handles_feedback(resolved, expected_route):
+    state = {
+        "category": "wifi_network",
+        "plan": {"steps": [{"instruction": "Check Wi-Fi settings."}]},
+        "resolved": resolved,
+    }
+
+    assert route_entry(state) == expected_route
+
+def test_route_entry_ignores_feedback_without_plan():
+    state = {
+        "category": "wifi_network",
+        "resolved": False,
+    }
+
+    assert route_entry(state) == "dialog_manager"
+
+
+from graph import build_graph
+from langgraph.checkpoint.memory import InMemorySaver
+
+
+def test_failed_fix_routes_to_dispatch():
+    graph = build_graph(
+        checkpointer=InMemorySaver(),
+        planner_search_fn=fake_search,
+        planner_chain=FakePlannerChain(),
+    )
+
+    config = {
+        "configurable": {"thread_id": "feedback-test-001"}
+    }
+
+    # Turn 1: Generate a plan
+    first = graph.invoke(
+        {
+            "category": "thermal",
+            "intent": "thermal.overheating",
+            "intent_confidence": 0.95,
+            "hardware_suspected": False,
+        },
+        config=config,
+    )
+
+    assert first["plan"]["steps"]
+
+    # Turn 2: Customer confirms the fix failed
+    second = graph.invoke(
+        {"resolved": False},
+        config=config,
+    )
+
+    assert second["trace"][-1] == "dispatch"
