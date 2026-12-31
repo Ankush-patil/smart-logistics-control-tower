@@ -431,3 +431,117 @@ def test_planner_blocks_tool_call_at_limit():
                 "messages": [HumanMessage(content="My Wi-Fi disconnects.")],
             }
         )
+def test_graph_executes_injected_dispatch_node():
+    def test_dispatch_node(state):
+        return {
+            "dispatch_order": {"status": "prepared"},
+            "trace": ["real_dispatch"],
+        }
+
+    graph = build_graph(dispatch_node=test_dispatch_node)
+
+    result = graph.invoke({
+    "category": "thermal",
+    "intent": "thermal.overheating",
+    "intent_confidence": 0.95,
+    "hardware_suspected": True,
+    "severity": "critical",})
+
+    assert result["dispatch_order"]["status"] == "prepared"
+    assert "real_dispatch" in result["trace"]
+
+def test_graph_dispatches_after_hardware_slots_filled():
+    def dispatch_node(state):
+        return {
+            "dispatch_order": {"status": "prepared"},
+            "trace": ["real_dispatch"],
+        }
+
+    graph = build_graph(dispatch_node=dispatch_node)
+
+    result = graph.invoke({
+        "category": "thermal",
+        "intent": "thermal.overheating",
+        "intent_confidence": 0.95,
+        "hardware_suspected": True,
+        "severity": "low",
+        "device": {
+            "serial": "ABC123",
+            "model": "MacBook Pro M2",
+        },
+        "probe_count": 4,
+    })
+
+    assert result["dispatch_order"]["status"] == "prepared"
+    assert "real_dispatch" in result["trace"]
+
+import asyncio
+
+from graph import build_graph
+
+
+def test_graph_runs_async_dispatch():
+    async def dispatch_node(state):
+        return {
+            "dispatch_order": {
+                "action": "created",
+                "order": {"work_order_id": "WO-001"},
+            },
+            "trace": ["async_dispatch"],
+        }
+
+    graph = build_graph(dispatch_node=dispatch_node)
+
+    state = {
+        "category": "thermal",
+        "intent": "thermal.overheating",
+        "intent_confidence": 0.95,
+        "hardware_suspected": True,
+        "severity": "critical",
+    }
+
+    result = asyncio.run(graph.ainvoke(state))
+
+    assert result["dispatch_order"]["action"] == "created"
+    assert result["dispatch_order"]["order"]["work_order_id"] == "WO-001"
+    assert "async_dispatch" in result["trace"]
+
+import asyncio
+
+from agents.dispatch import make_async_dispatch_node
+
+
+def test_graph_runs_dispatch_factory(monkeypatch):
+    async def fake_run_dispatch(state, client, **kwargs):
+        return {
+            "action": "created",
+            "order": {"work_order_id": "WO-001"},
+        }
+
+    monkeypatch.setattr(
+        "agents.dispatch.run_dispatch_async",
+        fake_run_dispatch,
+    )
+
+    node = make_async_dispatch_node(
+        client=None,
+        part_name="cooling fan",
+        service_approved=True,
+    )
+
+    graph = build_graph(dispatch_node=node)
+
+    state = {
+        "category": "thermal",
+        "intent": "thermal.overheating",
+        "intent_confidence": 0.95,
+        "hardware_suspected": True,
+        "severity": "critical",
+        "device": {"serial": "NXB-PRO-104"},
+    }
+
+    result = asyncio.run(graph.ainvoke(state))
+
+    assert result["dispatch_order"]["action"] == "created"
+    assert result["dispatch_order"]["order"]["work_order_id"] == "WO-001"
+    assert "async_dispatch" in result["trace"]
