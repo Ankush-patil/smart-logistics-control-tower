@@ -11,7 +11,7 @@ from langchain_core.messages import HumanMessage
 from langgraph.graph import END, START, StateGraph
 from state import SupportState
 from tool_budget import execute_budgeted_tool
-
+#from agents.dispatch import make_dispatch_node
 
 def route_entry(state: SupportState):
     if state.get("plan"):
@@ -105,8 +105,13 @@ def route_after_planner(state: SupportState):
 
 
 
-def build_graph(checkpointer=None, classification_chain=None ,  planner_search_fn=None,
-    planner_chain=None,):
+def build_graph(
+    checkpointer=None,
+    classification_chain=None,
+    planner_search_fn=None,
+    planner_chain=None,
+    dispatch_node=None,
+):
     """Build and compile the support workflow."""
 
     builder = StateGraph(SupportState)
@@ -150,7 +155,10 @@ def build_graph(checkpointer=None, classification_chain=None ,  planner_search_f
     else:
         builder.add_node("planner", fake_planner)
 
-    builder.add_node("dispatch", fake_dispatch)
+    if dispatch_node is not None:
+        builder.add_node("dispatch", dispatch_node)
+    else:
+        builder.add_node("dispatch", fake_dispatch)
 
     # 2. Choose the entry route
     builder.add_conditional_edges(
