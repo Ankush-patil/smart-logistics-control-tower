@@ -11,6 +11,7 @@ from langchain_core.messages import HumanMessage
 from langgraph.graph import END, START, StateGraph
 from state import SupportState
 from tool_budget import execute_budgeted_tool
+from memory import make_customer_memory_node
 #from agents.dispatch import make_dispatch_node
 
 def route_entry(state: SupportState):
@@ -111,6 +112,7 @@ def build_graph(
     planner_search_fn=None,
     planner_chain=None,
     dispatch_node=None,
+    customer_memory_path=None,
 ):
     """Build and compile the support workflow."""
 
@@ -160,17 +162,37 @@ def build_graph(
     else:
         builder.add_node("dispatch", fake_dispatch)
 
+    if customer_memory_path is not None:
+        builder.add_node(
+            "customer_memory",
+            make_customer_memory_node(customer_memory_path),
+        )
+
     # 2. Choose the entry route
-    builder.add_conditional_edges(
-    START,
-    route_entry,
-    {
-        "classify": "classify",
-        "dialog_manager": "dialog_manager",
-        "dispatch": "dispatch",
-        "close": END,
-    },
-    )
+    if customer_memory_path is not None:
+        builder.add_edge(START, "customer_memory")
+
+        builder.add_conditional_edges(
+            "customer_memory",
+            route_entry,
+            {
+                "classify": "classify",
+                "dialog_manager": "dialog_manager",
+                "dispatch": "dispatch",
+                "close": END,
+            },
+        )
+    else:
+        builder.add_conditional_edges(
+            START,
+            route_entry,
+            {
+                "classify": "classify",
+                "dialog_manager": "dialog_manager",
+                "dispatch": "dispatch",
+                "close": END,
+            },
+        )
 
     # 3. Connect classification to Dialog Manager
     builder.add_edge(

@@ -545,3 +545,52 @@ def test_graph_runs_dispatch_factory(monkeypatch):
     assert result["dispatch_order"]["action"] == "created"
     assert result["dispatch_order"]["order"]["work_order_id"] == "WO-001"
     assert "async_dispatch" in result["trace"]
+
+from memory import init_customer_memory, save_customer_memory
+
+
+def test_graph_loads_customer_memory(tmp_path):
+    db_path = tmp_path / "customer_memory.db"
+
+    init_customer_memory(db_path)
+
+    save_customer_memory(
+        db_path,
+        customer_id="CUST-104",
+        device_model="NexaBook Pro 14",
+        previous_issue="thermal",
+        resolution="Cooling fan replaced",
+    )
+
+    graph = build_graph(customer_memory_path=db_path)
+
+    result = graph.invoke({
+        "customer_id": "CUST-104",
+        "category": "thermal",
+        "intent": "thermal.overheating",
+        "intent_confidence": 0.95,
+        "hardware_suspected": False,
+    })
+
+    assert result["customer_context"]["customer_id"] == "CUST-104"
+    assert result["customer_context"]["previous_issue"] == "thermal"
+
+def test_graph_continues_without_customer_memory(tmp_path):
+    from memory import init_customer_memory
+
+    db_path = tmp_path / "customer_memory.db"
+    init_customer_memory(db_path)
+
+    graph = build_graph(customer_memory_path=db_path)
+
+    result = graph.invoke({
+        "customer_id": "CUST-999",
+        "category": "thermal",
+        "intent": "thermal.overheating",
+        "intent_confidence": 0.95,
+        "hardware_suspected": False,
+    })
+
+    assert result["customer_context"] == {}
+    assert result["category"] == "thermal"
+    assert "dialog_manager" in result["trace"]

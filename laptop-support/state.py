@@ -69,3 +69,8 @@ class SupportState(TypedDict, total=False):
     trace: Annotated[list[str], add]
     tool_call_count: int
     tool_result: dict[str, Any] | None
+
+    # Keep all existing fields
+
+    customer_id: str
+    customer_context: dict
