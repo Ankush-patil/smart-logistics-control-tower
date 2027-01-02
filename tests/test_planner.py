@@ -556,3 +556,86 @@ def test_failed_fix_routes_to_dispatch():
     )
 
     assert second["trace"][-1] == "dispatch"
+
+from agents.planner import (
+    PlannerResult,
+    TroubleshootingStep,
+    run_planner,
+)
+
+
+def test_planner_includes_customer_context():
+    captured = {}
+
+    def fake_search(**kwargs):
+        return [
+            {
+                "id": "KB-001",
+                "title": "Thermal troubleshooting",
+                "text": "Check CPU usage.",
+            }
+        ]
+
+    class FakePlannerChain:
+        def invoke(self, inputs):
+            captured.update(inputs)
+
+            return PlannerResult(
+                steps=[
+                    TroubleshootingStep(
+                        instruction="Check CPU usage.",
+                        citation_ids=["KB-001"],
+                    )
+                ]
+            )
+
+    state = {
+        "category": "thermal",
+        "intent": "thermal.overheating",
+        "customer_context": {
+            "device_model": "NexaBook Pro 14",
+            "previous_issue": "thermal",
+            "resolution": "Cooling fan replaced",
+        },
+    }
+
+    run_planner(state, fake_search, FakePlannerChain())
+
+    assert "Cooling fan replaced" in captured["issue_query"]
+    assert "NexaBook Pro 14" in captured["issue_query"]
+    assert "thermal.overheating" in captured["issue_query"]
+
+def test_planner_includes_conversation_summary():
+    captured = {}
+
+    def fake_search(**kwargs):
+        return [
+            {
+                "id": "KB-001",
+                "title": "Thermal troubleshooting",
+                "text": "Check CPU usage.",
+            }
+        ]
+
+    class FakePlannerChain:
+        def invoke(self, inputs):
+            captured.update(inputs)
+
+            return PlannerResult(
+                steps=[
+                    TroubleshootingStep(
+                        instruction="Check CPU usage.",
+                        citation_ids=["KB-001"],
+                    )
+                ]
+            )
+
+    state = {
+        "category": "thermal",
+        "intent": "thermal.overheating",
+        "summary": "The laptop overheats while charging.",
+    }
+
+    run_planner(state, fake_search, FakePlannerChain())
+
+    assert "The laptop overheats while charging." in captured["issue_query"]

@@ -74,3 +74,6 @@ class SupportState(TypedDict, total=False):
 
     customer_id: str
     customer_context: dict
+
+    summary: str
+    summary_message_count: int

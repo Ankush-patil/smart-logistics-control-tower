@@ -594,3 +594,38 @@ def test_graph_continues_without_customer_memory(tmp_path):
     assert result["customer_context"] == {}
     assert result["category"] == "thermal"
     assert "dialog_manager" in result["trace"]
+
+from langchain_core.messages import AIMessage, HumanMessage
+
+from graph import build_graph
+
+
+def test_graph_summarizes_older_messages():
+    def fake_summarizer(previous_summary, messages):
+        return "Customer reported overheating and fan noise."
+
+    graph = build_graph(
+        summarize_fn=fake_summarizer,
+        summary_limit=2,
+    )
+
+    state = {
+        "category": "thermal",
+        "intent": "thermal.overheating",
+        "intent_confidence": 0.95,
+        "hardware_suspected": False,
+        "messages": [
+            HumanMessage(content="My laptop overheats."),
+            AIMessage(content="Do you hear fan noise?"),
+            HumanMessage(content="Yes, the fan is noisy."),
+            AIMessage(content="Thanks for confirming."),
+        ],
+    }
+
+    result = graph.invoke(state)
+
+    assert result["summary"] == (
+        "Customer reported overheating and fan noise."
+    )
+    assert result["summary_message_count"] == 2
+    assert len(result["messages"]) == 4
