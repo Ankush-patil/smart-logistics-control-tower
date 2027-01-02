@@ -7,6 +7,11 @@ from pydantic import BaseModel, Field
 from state import SupportState
 
 
+from context_builder import (
+    build_customer_context,
+    build_conversation_summary,
+)
+
 def validate_planner_input(state: SupportState) -> None:
     """Validate the minimum information required by the Planner."""
 
@@ -188,12 +193,20 @@ def run_planner(state: SupportState, search_fn, chain) -> dict:
 
     # 2. Prepare prompt inputs
     issue_query = build_search_query(state)
+    customer_context = build_customer_context(state)
+    summary = build_conversation_summary(state)
+
+    prompt_query = (
+        f"Current issue: {issue_query}\n"
+        f"Customer history:\n{customer_context}\n"
+        f"\nConversation summary:\n{summary}"
+    )
     formatted = format_evidence(evidence)
 
     # 3. Generate structured plan
     plan = chain.invoke({
-        "issue_query": issue_query,
-        "evidence": formatted,
+    "issue_query": prompt_query,
+    "evidence": formatted,
     })
 
     # 4. Validate citations
